@@ -13,6 +13,16 @@ class GradeComparisonHitboxTest {
 	val composeRule = createAndroidComposeRule<ComponentActivity>()
 
 	@Test
+	fun commentTileOpensAndDismissesTeacherComment() {
+		composeRule.setContent { CommentTile("Good work", "2026-11-16", text = { it }) }
+		composeRule.onNodeWithText("Good work").assertDoesNotExist()
+		composeRule.onNodeWithText("…").performClick()
+		composeRule.onNodeWithText("Good work").assertExists()
+		composeRule.onNodeWithText("close").performClick()
+		composeRule.onNodeWithText("Good work").assertDoesNotExist()
+	}
+
+	@Test
 	fun assessmentTypeAndDateOpenComparison() {
 		val viewModel = SchoolViewModel()
 		val navigator = AppNavigator(AppRoute.Diary)

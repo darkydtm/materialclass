@@ -1,4 +1,6 @@
 <resources>
+	<string name="teacher_comment">Teacher comment</string>
+	<string name="close">Close</string>
 	<string name="quarter_not_started">This quarter has not started yet</string>
 	<string name="debug_title">Debug</string>
 	<string name="debug_new_grade">Receive a new grade</string>
