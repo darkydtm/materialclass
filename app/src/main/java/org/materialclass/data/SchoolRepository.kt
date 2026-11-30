@@ -378,7 +378,12 @@ class SchoolRepositoryImpl(
 			SnapshotStoreRead.Missing -> emptyMap()
 			SnapshotStoreRead.Unavailable -> return false
 		}
-		val saved = runCatching { store.write(session, existing + (key to slice)) }.getOrDefault(false)
+		val retained = (existing + (key to slice)).toMutableMap()
+		while (retained.size > 64 || retained.values.sumOf { it.payload.size.toLong() } > 16 * 1024 * 1024) {
+			val oldest = retained.filterKeys { it != key }.minWithOrNull(compareBy({ it.value.capturedAt }, { it.key })) ?: return false
+			retained.remove(oldest.key)
+		}
+		val saved = runCatching { store.write(session, retained) }.getOrDefault(false)
 		if (key.startsWith("grades:")) DiaryDiagnostics.record(DiaryStage.SNAPSHOT, if (saved) DiaryOutcome.SUCCESS else DiaryOutcome.FAILURE)
 		return saved
 	}

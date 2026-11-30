@@ -74,6 +74,19 @@ class SchoolRepositoryTest {
 	}
 
 	@Test
+	fun newSliceEvictsOldestWhenCacheIsFull() {
+		val fixture = Fixture()
+		val slices = (0 until 64).associate { "old:$it" to CachedSlice(byteArrayOf(1), capturedAt.minusSeconds((64 - it).toLong())) }
+		fixture.store.write(session, slices)
+		fixture.gateway.scheduleResult = GatewayReadResult.Success(ScheduleModel(3, 1))
+		fixture.repository.refreshSchedule(range)
+		val saved = (fixture.store.read(session) as SnapshotStoreRead.Hit).slices
+		assertEquals(64, saved.size)
+		assertFalse(saved.containsKey("old:0"))
+		assertTrue(saved.keys.any { it.startsWith("schedule:") })
+	}
+
+	@Test
 	fun loadDoesNotPublishCacheAfterLogoutDuringDiskRead() {
 		val sessionLock = java.util.concurrent.locks.ReentrantLock()
 		val started = CountDownLatch(1)
