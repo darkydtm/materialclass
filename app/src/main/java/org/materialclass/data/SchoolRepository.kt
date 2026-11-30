@@ -165,15 +165,11 @@ class SchoolRepositoryImpl(
 					states[key] = it
 					update(key, it)
 				}
-				val snapshot = snapshotFor(state, session)
-				if (snapshot != null) false
-				else {
-					if (state != null) {
-						states.remove(key)
-						update(key, DataState.Loading)
-					}
-					requestedSlices.add(session to key)
+				if (state != null && snapshotFor(state, session) == null) {
+					states.remove(key)
+					update(key, DataState.Loading)
 				}
+				requestedSlices.add(session to key)
 			}
 		}
 		if (shouldLoad) refresh(key, session, call)

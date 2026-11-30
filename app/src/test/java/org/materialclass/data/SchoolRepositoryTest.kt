@@ -27,10 +27,13 @@ class SchoolRepositoryTest {
 		val count = fixture.gateway.scheduleCalls
 		val recreated = SchoolRepositoryImpl(fixture.gateway, fixture.sessions, fixture.store, { capturedAt })
 
+		val states = mutableListOf<DataState<ScheduleModel>>()
+		recreated.observeSchedule(range).observe { states.add(it) }
 		recreated.loadSchedule(range)
 
-		assertTrue(recreated.observeSchedule(range).current is DataState.Stale)
-		assertEquals(count, fixture.gateway.scheduleCalls)
+		assertTrue(states.any { it is DataState.Stale })
+		assertTrue(states.last() is DataState.Ready)
+		assertEquals(count + 1, fixture.gateway.scheduleCalls)
 	}
 
 	@Test
@@ -155,7 +158,7 @@ class SchoolRepositoryTest {
 	}
 
 	@Test
-	fun tabLoadUsesStoredSnapshotWithoutNetworkRequest() {
+	fun tabLoadUsesStoredSnapshotAndRefreshesOnce() {
 		val fixture = Fixture()
 		fixture.gateway.scheduleResult = GatewayReadResult.Success(ScheduleModel(3, 1))
 		fixture.repository.refreshSchedule(range)
@@ -163,8 +166,8 @@ class SchoolRepositoryTest {
 
 		restarted.loadSchedule(range)
 
-		assertEquals(1, fixture.gateway.scheduleCalls)
-		assertTrue(restarted.observeSchedule(range).current is DataState.Stale)
+		assertEquals(2, fixture.gateway.scheduleCalls)
+		assertTrue(restarted.observeSchedule(range).current is DataState.Ready)
 	}
 
 	@Test
