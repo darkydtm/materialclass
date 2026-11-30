@@ -63,6 +63,9 @@
 	<string name="grade_category_soch">ТЖБ</string>
 	<string name="grade_comparison_unavailable">Сыныптастардың бағалары қолжетімсіз.</string>
 	<string name="grade_comparison_yours">Сіздің бағаңыз</string>
+	<plurals name="grade_count">
+		<item quantity="other">%d баға</item>
+	</plurals>
 	<plurals name="grade_comparison_count">
 		<item quantity="one">%1$d оқушы %2$s бағасын алды</item>
 		<item quantity="other">%1$d оқушы %2$s бағасын алды</item>
