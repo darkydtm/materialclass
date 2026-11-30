@@ -36,6 +36,13 @@ jobs:
       - name: Set up Gradle and warm cache
         uses: gradle/actions/setup-gradle@v6
 
+      - name: Verify build branch selection
+        run: |
+          GITHUB_HEAD_REF='' GITHUB_REF_NAME='feature/push' ./app/gradlew -p app --no-daemon generateDebugBuildConfig
+          grep -Fx '  public static final String BUILD_BRANCH = "feature/push";' app/build/generated/source/buildConfig/debug/org/materialclass/BuildConfig.java
+          GITHUB_HEAD_REF='feature/pull-request' GITHUB_REF_NAME='123/merge' ./app/gradlew -p app --no-daemon generateDebugBuildConfig
+          grep -Fx '  public static final String BUILD_BRANCH = "feature/pull-request";' app/build/generated/source/buildConfig/debug/org/materialclass/BuildConfig.java
+
       - name: Prepare shared CI metadata
         run: |
           mkdir -p .ci/prepared
