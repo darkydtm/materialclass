@@ -58,6 +58,11 @@ import org.materialclass.grades.GradeCalculator
 import org.materialclass.grades.GradeCategory
 import org.materialclass.grades.GradeComponent
 
+internal fun categoryWeight(category: GradeCategory): Int = when (category) {
+	GradeCategory.FO -> 50
+	GradeCategory.SOR, GradeCategory.SOCH -> 25
+}
+
 internal fun gradeComponents(schedules: List<GradeSchedule>): List<GradeComponent> {
 	val seen = mutableSetOf<List<String?>>()
 	return schedules.flatMap { schedule ->
@@ -243,7 +248,8 @@ internal fun SubjectDetailScreen(padding: PaddingValues, text: (String) -> Strin
 					Card(shape = RowShape, modifier = Modifier.weight(1f).fillMaxHeight(), colors = CardDefaults.cardColors(containerColor = color, contentColor = gradeContentColor(average?.toString(), null, 100.0))) {
 						Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
 							Text(text(when (category) { GradeCategory.FO -> "grade_category_fo"; GradeCategory.SOR -> "grade_category_sor"; GradeCategory.SOCH -> "grade_category_soch" }), style = MaterialTheme.typography.labelMedium)
-							Text(if (average == null) text("no_data") else "${average.toInt()}/100%", style = MaterialTheme.typography.titleMedium)
+							val weight = categoryWeight(category)
+							Text(if (average == null) text("no_data") else "${(average * weight / 100).toInt()}/$weight%", style = MaterialTheme.typography.titleMedium)
 						}
 					}
 				}
