@@ -4,6 +4,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -23,7 +24,7 @@ class GradeComparisonThemeTest {
 
 	@Test
 	fun comparisonCardsUseThemeColorsInAmoled() {
-		var primaryContainer = Color.Unspecified
+		var gradeContainer = Color.Unspecified
 		var lowSurface = Color.Unspecified
 		var darkLowSurface = Color.Unspecified
 		composeRule.setContent {
@@ -31,7 +32,7 @@ class GradeComparisonThemeTest {
 				darkLowSurface = MaterialTheme.colorScheme.surfaceContainerLow
 			}
 			MaterialClassTheme(ThemeMode.BLACK) {
-				primaryContainer = MaterialTheme.colorScheme.primaryContainer
+				gradeContainer = gradeContainerColor("8", null, 10.0)
 				lowSurface = MaterialTheme.colorScheme.surfaceContainerLow
 				Column {
 					ComparisonContent(GradeComparison(10, ComparisonMark(8, null), emptyList<ClassmateMark>())) { it }
@@ -42,7 +43,7 @@ class GradeComparisonThemeTest {
 		assertNotEquals(darkLowSurface, lowSurface)
 		val summary = composeRule.onNodeWithTag("comparison-summary").captureToImage().toPixelMap()
 		val chart = composeRule.onNodeWithTag("comparison-chart").captureToImage().toPixelMap()
-		assertEquals(primaryContainer, summary[summary.width / 2, 2])
-		assertEquals(lowSurface, chart[chart.width / 2, 2])
+		assertEquals(gradeContainer.toArgb(), summary[summary.width / 2, 2].toArgb())
+		assertEquals(lowSurface.toArgb(), chart[chart.width / 2, 2].toArgb())
 	}
 }
