@@ -77,7 +77,7 @@ internal fun HomeScreen(
 	PullRefreshLayout(modifier = Modifier.fillMaxSize().padding(padding).testTag("home-screen"), onRefresh = { viewModel.refreshHome() }) { scrollModifier ->
 	LazyColumn(
 		state = screenListState(contentReady = schedule != null),
-		modifier = scrollModifier.fillMaxSize(),
+		modifier = scrollModifier.fillMaxSize().testTag("home-list"),
 		contentPadding = PaddingValues(20.dp),
 		verticalArrangement = Arrangement.spacedBy(20.dp),
 	) {

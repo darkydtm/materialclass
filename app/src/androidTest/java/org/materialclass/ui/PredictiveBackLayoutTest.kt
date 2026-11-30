@@ -44,10 +44,11 @@ class PredictiveBackLayoutTest {
 	fun restoredListPositionWaitsForAsyncContent() {
 		val restoration = StateRestorationTester(composeRule)
 		var ready by mutableStateOf(true)
+		val target = ScreenScrollTarget()
 		lateinit var visibleState: LazyListState
 		restoration.setContent {
 			val positions = rememberSaveable(saver = ScrollPositions.Saver) { ScrollPositions() }
-			CompositionLocalProvider(LocalScrollPositions provides positions, LocalScrollRoute provides "Diary") {
+			CompositionLocalProvider(LocalScrollPositions provides positions, LocalScrollRoute provides "Diary", LocalScreenScrollTarget provides target) {
 				visibleState = screenListState(contentReady = ready)
 				LazyColumn(state = visibleState, modifier = Modifier.fillMaxSize().testTag("async-list")) {
 					items(if (ready) 100 else 1) { Text("Item $it") }
@@ -57,12 +58,14 @@ class PredictiveBackLayoutTest {
 		composeRule.onNodeWithTag("async-list").performScrollToIndex(50)
 		composeRule.runOnIdle {
 			assertEquals(50, visibleState.firstVisibleItemIndex)
+			assertSame(visibleState, target.list)
 			ready = false
 		}
 		composeRule.waitForIdle()
+		composeRule.runOnIdle { assertSame(visibleState, target.list) }
 		restoration.emulateSavedInstanceStateRestore()
-		composeRule.runOnIdle { assertEquals(0, visibleState.firstVisibleItemIndex); ready = true }
-		composeRule.runOnIdle { assertEquals(50, visibleState.firstVisibleItemIndex) }
+		composeRule.runOnIdle { assertEquals(0, visibleState.firstVisibleItemIndex); assertSame(visibleState, target.list); ready = true }
+		composeRule.runOnIdle { assertEquals(50, visibleState.firstVisibleItemIndex); assertSame(visibleState, target.list) }
 	}
 
 	@Test
