@@ -30,6 +30,8 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -75,6 +77,21 @@ class MaterialClassNavigationTest {
 		composeRule.onNodeWithTag("login-input").performScrollTo().assertIsDisplayed()
 		composeRule.onNodeWithTag("password-input").performScrollTo().assertIsDisplayed()
 		composeRule.onNodeWithTag("login-button").performScrollTo().assertIsDisplayed()
+	}
+
+	@Test
+	fun openingLoginSettingsClearsInputFocus() {
+		var settingsOpened = 0
+		val viewModel = SchoolViewModel()
+		composeRule.setContent {
+			LoginFlow({ it }, viewModel) { settingsOpened++ }
+		}
+		for (tag in listOf("login-input", "password-input")) {
+			composeRule.onNodeWithTag(tag).performClick().assertIsFocused()
+			composeRule.onNodeWithTag("login-settings").performClick()
+			composeRule.onNodeWithTag(tag).assertIsNotFocused()
+		}
+		composeRule.runOnIdle { check(settingsOpened == 2) }
 	}
 
 	@Test

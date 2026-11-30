@@ -266,7 +266,10 @@ private fun LoginScreen(text: (String) -> String, viewModel: SchoolViewModel, on
 				}
 			}
 			IconButton(
-				onClick = clickFeedback(onSettings),
+				onClick = clickFeedback {
+					focusManager.clearFocus()
+					onSettings()
+				},
 				enabled = !loading,
 				modifier = Modifier.align(Alignment.TopEnd).testTag("login-settings"),
 			) {
