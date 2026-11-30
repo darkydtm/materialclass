@@ -33,7 +33,7 @@ class UiModelTest {
 		val helper = Class.forName("org.materialclass.ui.AppModelsKt").declaredMethods.firstOrNull { it.name == "gradeHue" }
 		assertTrue("Grade hue must be calculated independently of theme accents", helper != null)
 		helper!!.isAccessible = true
-		listOf(0.0 to 0f, 25.0 to 30f, 50.0 to 60f, 75.0 to 90f, 100.0 to 120f).forEach { (percent, expectedHue) ->
+		listOf(0.0 to 0f, 40.0 to 15f, 50.0 to 45f, 60.0 to 60f, 70.0 to 90f, 100.0 to 120f).forEach { (percent, expectedHue) ->
 			assertEquals(expectedHue, helper.invoke(null, percent) as Float, 0.001f)
 		}
 		assertEquals(0f, helper.invoke(null, -10.0) as Float, 0.001f)
@@ -43,8 +43,8 @@ class UiModelTest {
 
 	@Test
 	fun displayedMarksUseTheirActualScaleForGradeColor() {
-		assertEquals(48f, gradeColorHue("4", "numeric", 10.0)!!, 0.001f)
-		assertEquals(96f, gradeColorHue("4", "numeric", 5.0)!!, 0.001f)
+		assertEquals(15f, gradeColorHue("4", "numeric", 10.0)!!, 0.001f)
+		assertEquals(100f, gradeColorHue("4", "numeric", 5.0)!!, 0.001f)
 		assertEquals(0f, gradeColorHue("0", "numeric", 10.0)!!, 0.001f)
 		assertEquals(120f, gradeColorHue("10", "numeric", 10.0)!!, 0.001f)
 		assertEquals(null, gradeColorHue("Зачет", "credit", 10.0))
@@ -57,7 +57,7 @@ class UiModelTest {
 		assertEquals(0f, finalGradeColorHue("1", "numeric")!!, 0.001f)
 		assertEquals(30f, finalGradeColorHue("2", "numeric")!!, 0.001f)
 		assertTrue(gradeColorHue("2", "numeric", 5.0) != finalGradeColorHue("2", "numeric"))
-		assertEquals(48f, gradeColorHue("2", "numeric", 5.0)!!, 0.001f)
+		assertEquals(15f, gradeColorHue("2", "numeric", 5.0)!!, 0.001f)
 		assertEquals(30f, finalGradeColorHue("2", "numeric")!!, 0.001f)
 		assertEquals(60f, finalGradeColorHue("3", "numeric")!!, 0.001f)
 		assertEquals(90f, finalGradeColorHue("4", "numeric")!!, 0.001f)

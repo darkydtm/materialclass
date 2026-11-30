@@ -626,10 +626,12 @@ internal fun effectiveFinalScore(subject: GradeSubject): String? =
 internal fun gradeHue(percent: Double): Float {
 	if (!percent.isFinite()) return 0f
 	val score = percent.coerceIn(0.0, 100.0)
-	return if (score <= 50.0) {
-		(score * 1.2).toFloat()
-	} else {
-		(60.0 + (score - 50.0) * 1.2).toFloat()
+	return when {
+		score <= 40.0 -> (score * 0.375).toFloat()
+		score <= 50.0 -> (15.0 + (score - 40.0) * 3.0).toFloat()
+		score <= 60.0 -> (45.0 + (score - 50.0) * 1.5).toFloat()
+		score <= 70.0 -> (60.0 + (score - 60.0) * 3.0).toFloat()
+		else -> (90.0 + (score - 70.0)).toFloat()
 	}
 }
 
