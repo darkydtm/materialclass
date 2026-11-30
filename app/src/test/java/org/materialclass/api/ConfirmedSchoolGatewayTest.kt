@@ -162,6 +162,19 @@ class ConfirmedSchoolGatewayTest {
 	}
 
 	@Test
+	fun rejectedOldAccessTokenReusesRotatedToken() {
+		val sessions = FakeSessionController()
+		val session = ActiveSession(AccountId("student-1"), Generation(1))
+		sessions.active = session
+		sessions.token = "new-access"
+		sessions.refreshToken = "new-refresh"
+		val calls = AtomicInteger()
+		val gateway = ConfirmedSchoolGateway(SchoolGateway(SyntheticHttpsTransport { calls.incrementAndGet(); HttpResponseData(500, "", "") }), sessions, ContractBlockedIdentityVerifier)
+		assertTrue(gateway.refreshSession(session, "old-access"))
+		assertEquals(0, calls.get())
+	}
+
+	@Test
 	fun loginFailureDoesNotClearAReplacementSession() {
 		val sessions = FakeSessionController().also { it.active = ActiveSession(AccountId("old"), Generation(1)) }
 		val replacement = ActiveSession(AccountId("replacement"), Generation(2))

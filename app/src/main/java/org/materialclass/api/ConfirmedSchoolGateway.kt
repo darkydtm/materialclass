@@ -170,6 +170,12 @@ class ConfirmedSchoolGateway(
 		return refresh(session)
 	}
 
+	fun refreshSession(session: ActiveSession, rejectedToken: String): Boolean = synchronized(refreshLock) {
+		if (sessions.currentSession() != session) return@synchronized false
+		val token = sessions.accessTokenFor(session)
+		if (token != null && token != rejectedToken) true else refreshSession(session)
+	}
+
 	fun refresh(session: ActiveSession): RefreshResult {
 		val currentSession = sessions.currentSession() ?: return RefreshResult.LoginRequired
 		if (currentSession != session) return RefreshResult.LoginRequired
