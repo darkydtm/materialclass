@@ -128,6 +128,17 @@ class UiModelTest {
 	}
 
 	@Test
+	fun dayProgressIncludesFractionOfCurrentLesson() {
+		val lessons = listOf(
+			org.materialclass.data.ScheduleLesson("a", "Math", "08:00 - 08:40", null, null, null, null, null),
+			org.materialclass.data.ScheduleLesson("b", "Art", "09:00 - 09:40", null, null, null, null, null),
+		)
+		assertEquals(0.25f, lessonDayProgress(lessons, java.time.LocalTime.of(8, 20)), 0.001f)
+		assertEquals(0.5f, lessonDayProgress(lessons, java.time.LocalTime.of(8, 50)), 0.001f)
+		assertEquals(1f, lessonDayProgress(lessons, java.time.LocalTime.of(10, 0)), 0.001f)
+	}
+
+	@Test
 	fun weekendDetectionSeparatesSaturdayAndSundayFromWeekdays() {
 		assertTrue(isWeekend(java.time.LocalDate.of(2026, 11, 14)))
 		assertTrue(isWeekend(java.time.LocalDate.of(2026, 11, 15)))

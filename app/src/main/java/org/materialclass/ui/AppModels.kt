@@ -531,6 +531,18 @@ internal fun completedLessonCount(lessons: List<ScheduleLesson>, now: LocalTime 
 		end != null && now >= end
 	}
 
+internal fun lessonDayProgress(lessons: List<ScheduleLesson>, now: LocalTime = LocalTime.now()): Float {
+	if (lessons.isEmpty()) return 0f
+	val formatter = DateTimeFormatter.ofPattern("H:mm")
+	return (lessons.sumOf { lesson ->
+		val times = lesson.timeslot?.split('-')
+		val start = times?.getOrNull(0)?.trim()?.let { runCatching { LocalTime.parse(it, formatter) }.getOrNull() }
+		val end = times?.getOrNull(1)?.trim()?.let { runCatching { LocalTime.parse(it, formatter) }.getOrNull() }
+		if (start == null || end == null || end <= start) 0.0
+		else ((now.toSecondOfDay() - start.toSecondOfDay()).toDouble() / (end.toSecondOfDay() - start.toSecondOfDay())).coerceIn(0.0, 1.0)
+	} / lessons.size).toFloat()
+}
+
 internal fun isWeekend(date: LocalDate = LocalDate.now()): Boolean =
 	date.dayOfWeek in setOf(java.time.DayOfWeek.SATURDAY, java.time.DayOfWeek.SUNDAY)
 

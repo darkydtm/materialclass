@@ -32,6 +32,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -64,7 +66,14 @@ internal fun HomeScreen(
 	val today = schedule?.days?.firstOrNull { it.isCurrent } ?: schedule?.days?.firstOrNull()
 	val homeState = viewModel.scheduleState.toUiState()
 	val weekend = isWeekend()
-	val completedLessons = if (weekend) 0 else completedLessonCount(today?.lessons.orEmpty())
+	var currentTime by remember { mutableStateOf(java.time.LocalTime.now()) }
+	LaunchedEffect(Unit) {
+		while (true) {
+			currentTime = java.time.LocalTime.now()
+			kotlinx.coroutines.delay(60_000)
+		}
+	}
+	val completedLessons = if (weekend) 0 else completedLessonCount(today?.lessons.orEmpty(), currentTime)
 	val lessonsTitle = if (weekend) "lessons_monday" else "lessons_today"
 	PullRefreshLayout(modifier = Modifier.fillMaxSize().padding(padding).testTag("home-screen"), onRefresh = { viewModel.refreshHome() }) { scrollModifier ->
 	LazyColumn(
@@ -95,6 +104,7 @@ internal fun HomeScreen(
 						completedLessons = completedLessons,
 						totalLessons = today.lessons.size,
 						label = text("day_progress"),
+						fraction = lessonDayProgress(today.lessons, currentTime),
 					)
 				}
 			}
@@ -119,8 +129,8 @@ internal fun HomeScreen(
 }
 
 @Composable
-internal fun DayProgressIndicator(completedLessons: Int, totalLessons: Int, label: String) {
-	val progress = if (totalLessons <= 0) 0f else (completedLessons.toFloat() / totalLessons).coerceIn(0f, 1f)
+internal fun DayProgressIndicator(completedLessons: Int, totalLessons: Int, label: String, fraction: Float? = null) {
+	val progress = fraction ?: if (totalLessons <= 0) 0f else (completedLessons.toFloat() / totalLessons).coerceIn(0f, 1f)
 	val animatedProgress by animateFloatAsState(
 		targetValue = progress,
 		animationSpec = WavyProgressIndicatorDefaults.ProgressAnimationSpec,
