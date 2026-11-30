@@ -2,7 +2,15 @@ package org.materialclass.ui
 
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.dp
@@ -10,10 +18,12 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.concurrent.CopyOnWriteArrayList
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Rule
 import org.junit.Test
 import org.materialclass.api.GatewayReadResult
 import org.materialclass.data.*
+import org.materialclass.ui.theme.MaterialClassTheme
 
 class DiaryQuarterTest {
 	@get:Rule
@@ -36,6 +46,36 @@ class DiaryQuarterTest {
 		composeRule.waitUntil(5_000) { viewModel.quarterNotStarted }
 		composeRule.onNodeWithText("quarter_not_started").assertIsDisplayed()
 		composeRule.runOnIdle { assertEquals(false, repository.requested.contains("3")) }
+	}
+
+	@Test
+	fun quarterPickerUsesDistinctColorsAndExposesSelection() {
+		val repository = QuarterRepository()
+		val viewModel = SchoolViewModel(repository, initialGradesPeriod = "1")
+		val mode = mutableStateOf(ThemeMode.LIGHT)
+		var selectedColor = Color.Unspecified
+		var unselectedColor = Color.Unspecified
+		var trackColor = Color.Unspecified
+		composeRule.setContent {
+			MaterialClassTheme(mode.value) {
+				selectedColor = MaterialTheme.colorScheme.primary
+				unselectedColor = MaterialTheme.colorScheme.surfaceContainerHighest
+				trackColor = MaterialTheme.colorScheme.surfaceContainer
+				DiaryScreen(PaddingValues(0.dp), { it }, viewModel, AppNavigator(AppRoute.Diary)) {}
+			}
+		}
+		composeRule.waitUntil(5_000) { viewModel.gradesPeriod == "2" }
+		for (theme in listOf(ThemeMode.LIGHT, ThemeMode.DARK, ThemeMode.BLACK)) {
+			composeRule.runOnIdle { mode.value = theme }
+			composeRule.waitForIdle()
+			assertNotEquals(trackColor, unselectedColor)
+			val selected = composeRule.onNodeWithText("2").assertIsSelected().captureToImage().toPixelMap()
+			val unselected = composeRule.onNodeWithText("1").assertIsNotSelected().captureToImage().toPixelMap()
+			assertEquals(selectedColor, selected[selected.width / 2, 2])
+			assertEquals(unselectedColor, unselected[unselected.width / 2, 2])
+		}
+		composeRule.onNodeWithText("1").performClick().assertIsSelected()
+		composeRule.onNodeWithText("2").assertIsNotSelected()
 	}
 
 	@Test
