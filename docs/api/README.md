@@ -36,7 +36,7 @@ The client sends `soft=0` in addition to its context query. It expects a success
 
 ## Diary, grades and schedule
 
-All paths in this section use the main origin and the common GET behavior. Response shapes show the fields consumed by the client, not complete schemas. Empty arrays generally produce an empty client result; diary weeks instead returns counts even when its arrays are empty.
+All paths in this section use the main origin. Except for the spreadsheet request, they use the common GET behavior. Response shapes show the fields consumed by the client, not complete schemas. Empty arrays generally produce an empty client result; diary weeks instead returns counts even when its arrays are empty.
 
 | Path | Application query parameters beyond `schoolId`, `eduYear` | Response body consumed |
 | --- | --- | --- |
