@@ -20,6 +20,78 @@ class SchoolRepositoryTest {
 	private val capturedAt = Instant.parse("2026-01-02T03:04:05Z")
 
 	@Test
+	fun simulatedEventsUpdateObservationsWithoutChangingCachedData() {
+		val fixture = Fixture()
+		val lesson = ScheduleLesson("lesson", "Subject", null, null, null, null, null, null)
+		fixture.gateway.scheduleResult = GatewayReadResult.Success(ScheduleModel(1, 1, listOf(ScheduleDay("2026-01-02", true, false, listOf(lesson)))))
+		fixture.repository.refreshSchedule(range)
+		val journal = fixture.repository.observeJournal(range)
+		val gradeId = fixture.repository.simulateSchoolEvent(null)!!
+		assertEquals("5", (journal.current as DataState.Ready).snapshot.value.grades.single().mark)
+		val homeworkId = fixture.repository.simulateSchoolEvent("Test homework")!!
+		val schedule = (fixture.repository.observeSchedule(range).current as DataState.Ready).snapshot.value
+		assertEquals(lesson, schedule.days.single().lessons.first())
+		assertTrue(schedule.days.single().lessons.any { it.uuid == gradeId })
+		assertEquals("Test homework", schedule.days.single().lessons.single { it.uuid == homeworkId }.homework)
+		fixture.repository.refreshSchedule(range)
+		assertEquals("Test homework", (fixture.repository.observeSchedule(range).current as DataState.Ready).snapshot.value.days.single().lessons.single { it.uuid == homeworkId }.homework)
+		val recreated = SchoolRepositoryImpl(fixture.gateway, fixture.sessions, fixture.store, { capturedAt })
+		fixture.gateway.scheduleResult = GatewayReadResult.Failure(AppError.Offline)
+		recreated.loadSchedule(range)
+		assertEquals(null, (recreated.observeSchedule(range).current as DataState.Error).snapshot!!.value.days.single().lessons.single().homework)
+	}
+
+	@Test
+	fun simulatedGradesPreserveExistingGradesAndAreNotCached() {
+		val fixture = Fixture()
+		val lesson = ScheduleLesson("real", "Subject", null, null, null, null, null, null)
+		val realGrade = JournalGrade("real", null, null, null, null, null, "3")
+		val subject = GradeSubject("Subject", null, listOf(GradeSchedule("real", null, null, 5, null, score = "3")))
+		fixture.gateway.scheduleResult = GatewayReadResult.Success(ScheduleModel(1, 1, listOf(ScheduleDay("2026-01-02", true, false, listOf(lesson)))))
+		fixture.gateway.journalResult = GatewayReadResult.Success(JournalGradesModel(listOf(realGrade), 1, 0))
+		fixture.gateway.gradesResult = GatewayReadResult.Success(GradesModel(1, listOf(subject)))
+		fixture.repository.refreshSchedule(range)
+		val schedule = fixture.repository.observeSchedule(range)
+		fixture.repository.refreshJournal(range)
+		fixture.repository.refreshGrades("1")
+		val first = fixture.repository.simulateSchoolEvent(null, "Test event", "1")!!
+		val second = fixture.repository.simulateSchoolEvent(null, "Test event", "1")!!
+		assertTrue(first != second && first != "real" && second != "real")
+		val journal = (fixture.repository.observeJournal(range).current as DataState.Ready).snapshot.value
+		assertEquals(realGrade, journal.grades.single { it.scheduleUuid == "real" })
+		assertEquals(setOf(first, second), journal.grades.filter { it.scheduleUuid != "real" }.map { it.scheduleUuid }.toSet())
+		val grades = (fixture.repository.observeGrades("1").current as DataState.Ready).snapshot.value
+		assertEquals(subject, grades.subjects.first())
+		assertEquals(setOf(first, second), grades.subjects.drop(1).flatMap { it.schedules }.map { it.uuid }.toSet())
+		assertEquals(lesson, (schedule.current as DataState.Ready).snapshot.value.days.single().lessons.first())
+		fixture.repository.refreshJournal(range)
+		fixture.repository.refreshGrades("1")
+		assertEquals(setOf("real", first, second), (fixture.repository.observeJournal(range).current as DataState.Ready).snapshot.value.grades.map { it.scheduleUuid }.toSet())
+		assertEquals(3, (fixture.repository.observeGrades("1").current as DataState.Ready).snapshot.value.subjects.size)
+		val recreated = SchoolRepositoryImpl(fixture.gateway, fixture.sessions, fixture.store, { capturedAt })
+		fixture.gateway.journalResult = GatewayReadResult.Failure(AppError.Offline)
+		fixture.gateway.gradesResult = GatewayReadResult.Failure(AppError.Offline)
+		recreated.loadJournal(range)
+		recreated.loadGrades("1")
+		assertEquals(listOf(realGrade), (recreated.observeJournal(range).current as DataState.Error).snapshot!!.value.grades)
+		assertEquals(listOf(subject), (recreated.observeGrades("1").current as DataState.Error).snapshot!!.value.subjects)
+	}
+
+	@Test
+	fun simulationWorksWithEmptyScheduleButRequiresSession() {
+		val fixture = Fixture()
+		fixture.gateway.scheduleResult = GatewayReadResult.Empty
+		fixture.repository.refreshSchedule(range)
+		val schedule = fixture.repository.observeSchedule(range)
+		val id = fixture.repository.simulateSchoolEvent(null)!!
+		assertEquals(id, (schedule.current as DataState.Ready).snapshot.value.days.single().lessons.single().uuid)
+		fixture.repository.refreshSchedule(range)
+		assertEquals(id, (schedule.current as DataState.Ready).snapshot.value.days.single().lessons.single().uuid)
+		fixture.sessions.active = null
+		assertEquals(null, fixture.repository.simulateSchoolEvent("Test"))
+	}
+
+	@Test
 	fun loadAfterRepositoryRecreationRestoresCachedSchedule() {
 		val fixture = Fixture()
 		fixture.gateway.scheduleResult = GatewayReadResult.Success(ScheduleModel(5, 1))
@@ -628,6 +700,7 @@ private class FakeGateway : RepositoryGateway {
 	var diaryResult: GatewayReadResult<DiaryModel> = GatewayReadResult.Failure(AppError.Offline)
 	var scheduleResult: GatewayReadResult<ScheduleModel> = GatewayReadResult.Failure(AppError.Offline)
 	var gradesResult: GatewayReadResult<GradesModel> = GatewayReadResult.Failure(AppError.UnsupportedContract)
+	var journalResult: GatewayReadResult<JournalGradesModel> = GatewayReadResult.Failure(AppError.UnsupportedContract)
 	var diaryCall: (() -> GatewayReadResult<DiaryModel>)? = null
 	var scheduleCall: (() -> GatewayReadResult<ScheduleModel>)? = null
 	var gradesCall: (() -> GatewayReadResult<GradesModel>)? = null
@@ -644,7 +717,7 @@ private class FakeGateway : RepositoryGateway {
 	override fun schedule(context: ReadContext): GatewayReadResult<ScheduleModel> { scheduleCalls++; return scheduleCall?.invoke() ?: scheduleResult }
 	override fun grades(context: ReadContext) = gradesCall?.invoke() ?: gradesResult
 	override fun homeworks(context: ReadContext) = GatewayReadResult.Failure<HomeworksModel>(AppError.UnsupportedContract)
-	override fun journalGrades(context: ReadContext) = GatewayReadResult.Failure<JournalGradesModel>(AppError.UnsupportedContract)
+	override fun journalGrades(context: ReadContext) = journalResult
 	override fun profile() = GatewayReadResult.Failure<ProfileModel>(AppError.UnsupportedContract)
 	override fun logout() = GatewayReadResult.Success(Unit)
 }

@@ -132,12 +132,16 @@ class ApplicationRuntime(application: Application) {
 		val active = sessionCoordinator.currentSession() ?: return NotificationRunResult(NotificationRunStatus.NO_SESSION)
 		val session = NotificationSession(active, !sessionCoordinator.tokenFor(active).isNullOrBlank())
 		if (!session.tokenPresent) return NotificationRunResult(NotificationRunStatus.NO_TOKEN)
-		val processor = NotificationProcessor(org.materialclass.notifications.InMemoryNotificationStateStore(), notificationPublisher, sessionCoordinator)
-		val preferences = NotificationPreferences(newGradeEnabled = true, homeworkEnabled = true)
+		val label = applicationContext.getString(org.materialclass.R.string.debug_sample)
+		val homework = if (category == org.materialclass.notifications.NotificationCategory.HOMEWORK) label else null
+		val eventId = repository.simulateSchoolEvent(homework, label, preferences.gradesPeriod()) ?: return NotificationRunResult(NotificationRunStatus.UNSUPPORTED)
 		val granted = (android.os.Build.VERSION.SDK_INT < 33 || applicationContext.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) && NotificationManagerCompat.from(applicationContext).areNotificationsEnabled()
-		processor.process(session, preferences, granted, mapOf(category to org.materialclass.notifications.CategoryReadResult.Available(emptyList())))
-		val item = org.materialclass.notifications.NotificationItem(category, java.util.UUID.randomUUID().toString(), "", applicationContext.getString(org.materialclass.R.string.debug_sample))
-		return processor.process(session, preferences, granted, mapOf(category to org.materialclass.notifications.CategoryReadResult.Available(listOf(item))))
+		val publisher = object : org.materialclass.notifications.NotificationPublisher {
+			override fun publish(item: org.materialclass.notifications.NotificationItem) = notificationPublisher.publish(item.copy(body = "$label: ${item.body}"))
+			override fun cancelAll() = Unit
+		}
+		return org.materialclass.notifications.NotificationEventSimulation(sessionCoordinator, publisher)
+			.run(category, session, notificationPreferences(), granted, eventId, homework.orEmpty(), ::notificationPreferences)
 	}
 
 	fun refreshBackgroundCache(): Boolean = BackgroundCacheRefresh(
