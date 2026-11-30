@@ -75,7 +75,7 @@ internal fun AppScaffold(
 				title = { Text(text(titleKey)) },
 				navigationIcon = {
 					if (route !in rootRoutes || !authenticated) {
-						IconButton(onClick = clickFeedback(onBack), modifier = Modifier.testTag("back")) {
+						IconButton(onClick = clickFeedback(onBack), modifier = Modifier.testTag("back-${route.name}")) {
 							Icon(Icons.Default.ArrowBack, contentDescription = text("back"))
 						}
 					}

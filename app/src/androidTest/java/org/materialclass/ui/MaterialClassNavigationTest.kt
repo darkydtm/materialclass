@@ -82,12 +82,13 @@ class MaterialClassNavigationTest {
 		composeRule.setContent { MaterialClassApp() }
 		composeRule.onNodeWithTag("login-settings").assertIsDisplayed().performClick()
 		composeRule.onNodeWithTag("tab-home").assertDoesNotExist()
-		composeRule.onNodeWithTag("back").assertIsDisplayed()
+		composeRule.onNodeWithTag("back-Settings").assertIsDisplayed()
 		val theme = composeRule.activity.getString(org.materialclass.R.string.theme)
 		composeRule.onNodeWithText(theme).performClick()
-		composeRule.onNodeWithTag("back").performClick()
+		composeRule.onNodeWithTag("back-SettingsTheme").performClick()
+		composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("back-SettingsTheme").fetchSemanticsNodes().isEmpty() }
 		composeRule.onNodeWithTag("tab-home").assertDoesNotExist()
-		composeRule.onNodeWithTag("back").performClick()
+		composeRule.onNodeWithTag("back-Settings").performClick()
 		composeRule.onNodeWithTag("login-settings").assertIsDisplayed()
 		composeRule.onNodeWithTag("login-input").assertIsDisplayed()
 	}
@@ -457,8 +458,8 @@ class MaterialClassNavigationTest {
 		val theme = context.getString(org.materialclass.R.string.theme)
 		composeRule.onNodeWithText(settings).performClick()
 		composeRule.onNodeWithText(theme).performClick()
-		composeRule.onNodeWithTag("back").performClick()
-		composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("back").fetchSemanticsNodes().isEmpty() }
+		composeRule.onNodeWithTag("back-SettingsTheme").performClick()
+		composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("back-SettingsTheme").fetchSemanticsNodes().isEmpty() }
 		composeRule.onNodeWithText(theme).assertIsDisplayed()
 	}
 
