@@ -31,6 +31,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -167,14 +169,14 @@ private fun SubjectCard(subject: GradeSubject, text: (String) -> String, viewMod
 			}
 				HorizontalDivider()
 				Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
-					if (subject.schedules.any { it.score != null || it.sor != null || it.soch != null }) {
-						sortedGradeSchedules(subject.schedules).forEach { schedule ->
-							if (schedule.score != null) GradeTile(schedule.score, subject.scoreType, schedule.date, text("grade_category_fo"), text, schedule.markMax?.toDouble(), uuid = schedule.uuid, comparisonType = "formattedScore", viewModel = viewModel, navigator = navigator)
-							if (schedule.sor != null) GradeTile(schedule.sor, subject.scoreType, schedule.date, text("grade_category_sor"), text, schedule.sorMax?.toDoubleOrNull(), schedule.sorMax, schedule.uuid, "sor", viewModel, navigator)
-							if (schedule.soch != null) GradeTile(schedule.soch, subject.scoreType, schedule.date, text("grade_category_soch"), text, schedule.sochMax?.toDoubleOrNull(), schedule.sochMax, schedule.uuid, "soch", viewModel, navigator)
-						}
-					} else {
+					if (subject.schedules.none { it.score != null || it.sor != null || it.soch != null }) {
 						subject.scores.forEach { score -> GradeTile(score, subject.scoreType, null, null, text, maximum = 5.0) }
+					}
+					sortedGradeSchedules(subject.schedules).forEach { schedule ->
+						if (schedule.score != null) GradeTile(schedule.score, subject.scoreType, schedule.date, text("grade_category_fo"), text, schedule.markMax?.toDouble(), uuid = schedule.uuid, comparisonType = "formattedScore", viewModel = viewModel, navigator = navigator)
+						if (schedule.sor != null) GradeTile(schedule.sor, subject.scoreType, schedule.date, text("grade_category_sor"), text, schedule.sorMax?.toDoubleOrNull(), schedule.sorMax, schedule.uuid, "sor", viewModel, navigator)
+						if (schedule.soch != null) GradeTile(schedule.soch, subject.scoreType, schedule.date, text("grade_category_soch"), text, schedule.sochMax?.toDoubleOrNull(), schedule.sochMax, schedule.uuid, "soch", viewModel, navigator)
+						if (!schedule.comment.isNullOrBlank()) CommentTile(schedule.comment, schedule.date, text)
 					}
 				}
 		}
@@ -236,6 +238,36 @@ internal fun GradeTile(value: String?, scoreType: String?, date: String?, type: 
 	}
 }
 
+@Composable
+internal fun CommentTile(comment: String, date: String?, text: (String) -> String) {
+	var open by remember(comment, date) { mutableStateOf(false) }
+	Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+		Box(modifier = Modifier.height(18.dp), contentAlignment = Alignment.Center) {
+			Text(text("teacher_comment"), style = MaterialTheme.typography.labelSmall, maxLines = 1)
+		}
+		Surface(
+			onClick = clickFeedback { open = true },
+			shape = RoundedCornerShape(11.dp),
+			color = MaterialTheme.colorScheme.surfaceContainerHighest,
+			contentColor = MaterialTheme.colorScheme.onSurface,
+			modifier = Modifier.widthIn(min = 44.dp),
+		) {
+			Box(modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp), contentAlignment = Alignment.Center) {
+				Text("…", style = MaterialTheme.typography.titleMedium)
+			}
+		}
+		if (!date.isNullOrBlank()) Text(date.substringBefore('T'), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+	}
+	if (open) {
+		AlertDialog(
+			onDismissRequest = { open = false },
+			title = { Text(text("teacher_comment")) },
+			text = { Text(comment) },
+			confirmButton = { TextButton(onClick = { open = false }) { Text(text("close")) } },
+		)
+	}
+}
+
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 internal fun SubjectDetailScreen(padding: PaddingValues, text: (String) -> String, viewModel: SchoolViewModel, selectedSubject: String, navigator: AppNavigator) {
@@ -278,15 +310,16 @@ internal fun SubjectDetailScreen(padding: PaddingValues, text: (String) -> Strin
 			}
 
 		}
-		val scoredSchedules = subject.schedules.filter { it.score != null || it.sor != null || it.soch != null }
+		val scoredSchedules = subject.schedules.filter { it.score != null || it.sor != null || it.soch != null || !it.comment.isNullOrBlank() }
 		if (scoredSchedules.isNotEmpty()) {
 			val gradeCount = scoredSchedules.sumOf { listOf(it.score, it.sor, it.soch).count { value -> value != null } }
-			Text(pluralStringResource(R.plurals.grade_count, gradeCount, gradeCount), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+			if (gradeCount > 0) Text(pluralStringResource(R.plurals.grade_count, gradeCount, gradeCount), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
 			androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
 				sortedGradeSchedules(scoredSchedules).forEach { schedule ->
 					if (schedule.score != null) GradeTile(schedule.score, subject.scoreType, schedule.date, text("grade_category_fo"), text, schedule.markMax?.toDouble(), uuid = schedule.uuid, comparisonType = "formattedScore", viewModel = viewModel, navigator = navigator)
 					if (schedule.sor != null) GradeTile(schedule.sor, subject.scoreType, schedule.date, text("grade_category_sor"), text, schedule.sorMax?.toDoubleOrNull(), schedule.sorMax, schedule.uuid, "sor", viewModel, navigator)
 					if (schedule.soch != null) GradeTile(schedule.soch, subject.scoreType, schedule.date, text("grade_category_soch"), text, schedule.sochMax?.toDoubleOrNull(), schedule.sochMax, schedule.uuid, "soch", viewModel, navigator)
+					if (!schedule.comment.isNullOrBlank()) CommentTile(schedule.comment, schedule.date, text)
 				}
 			}
 		}

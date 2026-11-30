@@ -1,4 +1,6 @@
 <resources>
+	<string name="teacher_comment">Мұғалімнің пікірі</string>
+	<string name="close">Жабу</string>
 	<string name="quarter_not_started">Тоқсан әлі басталған жоқ</string>
 	<string name="debug_title">Дебаг</string>
 	<string name="debug_new_grade">Жаңа баға алу</string>
