@@ -64,6 +64,7 @@
 	<string name="grade_comparison_unavailable">Сыныптастардың бағалары қолжетімсіз.</string>
 	<string name="grade_comparison_yours">Сіздің бағаңыз</string>
 	<plurals name="grade_count">
+		<item quantity="one">%d баға</item>
 		<item quantity="other">%d баға</item>
 	</plurals>
 	<plurals name="grade_comparison_count">
