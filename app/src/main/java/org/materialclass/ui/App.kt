@@ -73,7 +73,7 @@ fun MaterialClassApp(
 	}
 	var selectedSubject by rememberSaveable { mutableStateOf("") }
 	var selectedLesson by rememberSaveable { mutableStateOf("") }
-	var selectedScheduleDay by rememberSaveable { mutableIntStateOf(0) }
+	var selectedScheduleDay by rememberSaveable { mutableIntStateOf((java.time.LocalDate.now().dayOfWeek.value - 1).takeIf { it < 5 } ?: 0) }
 	val text: (String) -> String = remember(context, configuration) {
 		val values = HashMap<String, String>()
 		return@remember { key: String ->
