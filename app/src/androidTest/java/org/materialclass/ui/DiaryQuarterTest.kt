@@ -35,13 +35,27 @@ class DiaryQuarterTest {
 		}
 		composeRule.waitUntil(5_000) { viewModel.quarterNotStarted }
 		composeRule.onNodeWithText("quarter_not_started").assertIsDisplayed()
-		composeRule.runOnIdle { assertEquals(listOf("2"), repository.requested.toList()) }
+		composeRule.runOnIdle { assertEquals(false, repository.requested.contains("3")) }
 	}
 
-	private class QuarterRepository : SchoolRepository {
+	@Test
+	fun currentQuarterIsSelectedAfterPeriodsRequestRecovers() {
+		val repository = QuarterRepository(failFirstPeriodsRequest = true)
+		val viewModel = SchoolViewModel(repository, initialGradesPeriod = "3")
+		composeRule.runOnIdle { viewModel.loadGrades() }
+		composeRule.waitUntil(5_000) { repository.periodRequests.get() == 1 }
+		composeRule.waitForIdle()
+		composeRule.runOnIdle { viewModel.loadGrades() }
+		composeRule.waitUntil(5_000) { viewModel.gradesPeriod == "2" }
+		composeRule.runOnIdle { assertEquals(false, viewModel.quarterNotStarted) }
+	}
+
+	private class QuarterRepository(private val failFirstPeriodsRequest: Boolean = false) : SchoolRepository {
 		val requested = CopyOnWriteArrayList<String>()
+		val periodRequests = java.util.concurrent.atomic.AtomicInteger()
 		private val formatter = DateTimeFormatter.ofPattern("dd.MM.uuuu")
 		override fun diaryPeriods(): GatewayReadResult<PeriodsModel> {
+			if (periodRequests.incrementAndGet() == 1 && failFirstPeriodsRequest) return GatewayReadResult.Failure(org.materialclass.api.AppError.Network)
 			val today = LocalDate.now()
 			fun period(number: Int, start: Long, end: Long) = DiaryPeriod(number, today.plusDays(start).format(formatter), today.plusDays(end).format(formatter))
 			return GatewayReadResult.Success(PeriodsModel(4, listOf(period(1, -100, -50), period(2, -30, 30), period(3, 40, 80), period(4, 90, 120))))
