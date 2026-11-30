@@ -133,6 +133,26 @@ class GradesSourcesTest {
 	}
 
 	@Test
+	fun gradesPreserveFormattedScoreCommentsFromJournal() {
+		val gateway = ConfirmedSchoolGateway(
+			SchoolGateway(SyntheticGradesTransport { request ->
+				if (request.url.substringBefore('?').endsWith("/diary/subjects")) {
+					HttpResponseData(200, "application/json", """{"data":[{"subjectName":"Math","schedules":[{"uuid":"lesson-1","date":"14.11.2026"},{"uuid":"lesson-2","date":"15.11.2026"}]}]}""")
+				} else {
+					HttpResponseData(200, "application/json", """{"data":{"lesson-1":{"formattedScore":{"mark":8,"markMax":10,"comment":"Good work"},"sor":{"mark":6,"comment":"Not a formatted comment"}},"lesson-2":{"formattedScore":{"comment":"Feedback only"}}}}""")
+				}
+			}),
+			FakeGradesSessionController(),
+		)
+
+		val schedules = (gateway.grades(context) as GatewayReadResult.Success).value.subjects.single().schedules
+		assertEquals("8", schedules[0].score)
+		assertEquals("Good work", schedules[0].comment)
+		assertEquals(null, schedules[1].score)
+		assertEquals("Feedback only", schedules[1].comment)
+	}
+
+	@Test
 	fun gradesCollapseIdenticalJournalDuplicatesButPreserveDifferentAssessmentMarks() {
 		val gateway = ConfirmedSchoolGateway(
 			SchoolGateway(SyntheticGradesTransport { request ->

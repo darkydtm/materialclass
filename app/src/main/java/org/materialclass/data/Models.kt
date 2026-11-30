@@ -266,6 +266,7 @@ data class GradeSchedule(
 	val sorMax: String? = null,
 	val soch: String? = null,
 	val sochMax: String? = null,
+	val comment: String? = null,
 ) : java.io.Serializable
 
 data object AttendanceModel
