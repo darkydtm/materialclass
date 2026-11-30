@@ -38,7 +38,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performScrollBy
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.down
@@ -58,7 +59,7 @@ class MaterialClassNavigationTest {
 	fun reselectingHomeScrollsItsVisibleListToTop() {
 		composeRule.setContent { Box(Modifier.height(400.dp)) { MaterialClassApp(startAuthenticated = true) } }
 		val home = composeRule.onNodeWithTag("home-list")
-		home.performScrollBy(0f, 200f)
+		home.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 200f) }
 		check(home.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value() > 0f)
 		composeRule.onNodeWithTag("tab-home").performClick().assertIsSelected()
 		check(home.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value() == 0f)
@@ -69,7 +70,7 @@ class MaterialClassNavigationTest {
 		composeRule.setContent { Box(Modifier.height(400.dp)) { MaterialClassApp(startAuthenticated = true) } }
 		composeRule.onNodeWithTag("tab-settings").performClick().assertIsSelected()
 		val settings = composeRule.onNodeWithTag("settings-list")
-		settings.performScrollBy(0f, 200f)
+		settings.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 200f) }
 		val position = settings.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
 		check(position > 0f)
 		composeRule.onNodeWithTag("tab-home").performClick()
