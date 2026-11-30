@@ -194,7 +194,7 @@ internal fun ScheduleScreen(
 									.clip(RoundedCornerShape(999.dp))
 									.clickable(onClick = clickFeedback { onSelectedDayChange(index) }),
 								shape = RoundedCornerShape(999.dp),
-								color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainer,
+								color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest,
 								contentColor = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
 							) {
 								Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {

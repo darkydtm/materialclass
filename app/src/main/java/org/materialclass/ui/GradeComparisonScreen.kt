@@ -80,7 +80,8 @@ internal fun ComparisonContent(comparison: GradeComparison, showMaximum: Boolean
 	var selected by remember(comparison) { mutableStateOf(own) }
 	var chartVisible by remember(comparison) { mutableStateOf(false) }
 	LaunchedEffect(comparison) { chartVisible = true }
-	Card(shape = CardShape, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer), modifier = Modifier.fillMaxWidth().testTag("comparison-summary")) {
+	val maximum = comparison.maxScore?.toDouble()
+	Card(shape = CardShape, colors = CardDefaults.cardColors(containerColor = gradeContainerColor(own?.toString(), null, maximum), contentColor = gradeContentColor(own?.toString(), null, maximum)), modifier = Modifier.fillMaxWidth().testTag("comparison-summary")) {
 		Column(modifier = Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
 			Text("${text("grade_comparison_yours")}: ${own ?: text("no_data")}${comparison.maxScore?.takeIf { showMaximum }?.let { "/$it" }.orEmpty()}", style = MaterialTheme.typography.labelLarge)
 			if (lower != null) Text("${text("comparison_above")} $lower / $others", style = MaterialTheme.typography.headlineMedium)
@@ -121,9 +122,14 @@ internal fun ComparisonContent(comparison: GradeComparison, showMaximum: Boolean
 		}
 		(lowerScore!!.toDouble() + upperScore!!.toDouble()) / 2
 	}
+	val mean = if (total == 0) null else sum.toDouble() / total
 	Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-		listOf(text("comparison_mean") to if (total == 0) "-" else String.format(locale, "%.1f", sum.toDouble() / total), text("comparison_median") to (median?.let { String.format(locale, "%.1f", it) } ?: "-"), text("comparison_best") to (scores.lastOrNull()?.toString() ?: "-")).forEach { (label, value) ->
-			Card(modifier = Modifier.weight(1f), shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
+		listOf(
+			Triple(text("comparison_mean"), mean?.let { String.format(locale, "%.1f", it) } ?: "-", mean),
+			Triple(text("comparison_median"), median?.let { String.format(locale, "%.1f", it) } ?: "-", median),
+			Triple(text("comparison_best"), scores.lastOrNull()?.toString() ?: "-", scores.lastOrNull()?.toDouble()),
+		).forEach { (label, value, score) ->
+			Card(modifier = Modifier.weight(1f), shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = gradeContainerColor(score?.toString(), null, maximum), contentColor = gradeContentColor(score?.toString(), null, maximum))) {
 				Column(modifier = Modifier.padding(12.dp)) { Text(value, style = MaterialTheme.typography.headlineSmall); Text(label, style = MaterialTheme.typography.labelSmall) }
 			}
 		}
