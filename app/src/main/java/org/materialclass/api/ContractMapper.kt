@@ -394,7 +394,7 @@ private fun Map<String, JsonValue>.toHomeworkDetail(): HomeworkDetailModel = Hom
 
 private fun Map<String, JsonValue>.toJournalGrade(scheduleUuid: String): JournalGrade {
 	val formatted = (get("formattedScore") as? JsonValue.ObjectValue)?.values
-	val score = formatted?.get("mark")?.scoreValue()
+	val score = get("formattedScore")?.scoreValue()
 	return JournalGrade(
 		scheduleUuid = get("scheduleUuid")?.asText() ?: scheduleUuid,
 		attendance = get("attendance")?.asText(),

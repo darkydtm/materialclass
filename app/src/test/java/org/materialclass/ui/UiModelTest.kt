@@ -6,6 +6,17 @@ import org.junit.Test
 
 class UiModelTest {
 	@Test
+	fun specialMarksPreserveTheirTextAndColors() {
+		listOf("Н" to 0f, "Б" to 120f, "П" to 120f).forEach { (mark, hue) ->
+			assertEquals(mark, assessmentText(mark, "credit", "credit", "fail", "empty"))
+			assertEquals(hue, specialGradeHue(assessmentKind(mark, "credit"))!!, 0.001f)
+			assertEquals(mark, attendanceMark(mark, "8"))
+			assertEquals(null, attendanceMark(mark, mark.lowercase()))
+		}
+		assertEquals(null, attendanceMark("was_in_class", null))
+	}
+
+	@Test
 	fun gradeSchedulesSortNewestFirst() {
 		val old = org.materialclass.data.GradeSchedule("old", "2026-11-01T12:00:00", null, 10, null)
 		val recent = old.copy(uuid = "new", date = "30.11.2026")
