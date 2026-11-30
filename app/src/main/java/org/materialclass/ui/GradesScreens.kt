@@ -169,11 +169,12 @@ private fun SubjectCard(subject: GradeSubject, text: (String) -> String, viewMod
 			}
 				HorizontalDivider()
 				Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
-					if (subject.schedules.none { it.score != null || it.sor != null || it.soch != null }) {
+					if (subject.schedules.none { it.score != null || it.sor != null || it.soch != null || attendanceMark(it.attendance, it.score) != null }) {
 						subject.scores.forEach { score -> GradeTile(score, subject.scoreType, null, null, text, maximum = 5.0) }
 					}
 					sortedGradeSchedules(subject.schedules).forEach { schedule ->
 						if (schedule.score != null) GradeTile(schedule.score, subject.scoreType, schedule.date, text("grade_category_fo"), text, schedule.markMax?.toDouble(), uuid = schedule.uuid, comparisonType = "formattedScore", viewModel = viewModel, navigator = navigator)
+						attendanceMark(schedule.attendance, schedule.score)?.let { GradeTile(it, subject.scoreType, schedule.date, null, text) }
 						if (schedule.sor != null) GradeTile(schedule.sor, subject.scoreType, schedule.date, text("grade_category_sor"), text, schedule.sorMax?.toDoubleOrNull(), schedule.sorMax, schedule.uuid, "sor", viewModel, navigator)
 						if (schedule.soch != null) GradeTile(schedule.soch, subject.scoreType, schedule.date, text("grade_category_soch"), text, schedule.sochMax?.toDoubleOrNull(), schedule.sochMax, schedule.uuid, "soch", viewModel, navigator)
 						if (!schedule.comment.isNullOrBlank()) CommentTile(schedule.comment, schedule.date, text)
@@ -190,6 +191,11 @@ internal fun gradeContainerColor(value: String?, scoreType: String?, maximum: Do
 		AssessmentKind.Fail -> colors.errorContainer
 		AssessmentKind.Credit -> colors.primaryContainer
 		AssessmentKind.Empty -> colors.surfaceContainerHigh
+		AssessmentKind.Absent, AssessmentKind.Excused -> Color.hsl(
+			specialGradeHue(assessmentKind(value, scoreType))!!,
+			0.48f,
+			if (colors.surface.luminance() < 0.5f) 0.27f else 0.86f,
+		)
 		AssessmentKind.Numeric -> {
 			val hue = if (finalGrade) finalGradeColorHue(value, scoreType) else gradeColorHue(value, scoreType, maximum)
 			if (hue == null) colors.surfaceContainerHigh
@@ -203,7 +209,7 @@ internal fun gradeContentColor(value: String?, scoreType: String?, maximum: Doub
 	val colors = MaterialTheme.colorScheme
 	val container = gradeContainerColor(value, scoreType, maximum, finalGrade)
 	return when (assessmentKind(value, scoreType)) {
-		AssessmentKind.Numeric -> if (container.luminance() < 0.5f) Color.White else Color.Black
+		AssessmentKind.Numeric, AssessmentKind.Absent, AssessmentKind.Excused -> if (container.luminance() < 0.5f) Color.White else Color.Black
 		else -> when (container) {
 		colors.errorContainer -> colors.onErrorContainer
 		colors.tertiaryContainer -> colors.onTertiaryContainer
@@ -310,13 +316,14 @@ internal fun SubjectDetailScreen(padding: PaddingValues, text: (String) -> Strin
 			}
 
 		}
-		val scoredSchedules = subject.schedules.filter { it.score != null || it.sor != null || it.soch != null || !it.comment.isNullOrBlank() }
+		val scoredSchedules = subject.schedules.filter { it.score != null || it.sor != null || it.soch != null || attendanceMark(it.attendance, it.score) != null || !it.comment.isNullOrBlank() }
 		if (scoredSchedules.isNotEmpty()) {
-			val gradeCount = scoredSchedules.sumOf { listOf(it.score, it.sor, it.soch).count { value -> value != null } }
+			val gradeCount = scoredSchedules.sumOf { listOf(it.score, it.sor, it.soch, attendanceMark(it.attendance, it.score)).count { value -> value != null } }
 			if (gradeCount > 0) Text(pluralStringResource(R.plurals.grade_count, gradeCount, gradeCount), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
 			androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
 				sortedGradeSchedules(scoredSchedules).forEach { schedule ->
 					if (schedule.score != null) GradeTile(schedule.score, subject.scoreType, schedule.date, text("grade_category_fo"), text, schedule.markMax?.toDouble(), uuid = schedule.uuid, comparisonType = "formattedScore", viewModel = viewModel, navigator = navigator)
+					attendanceMark(schedule.attendance, schedule.score)?.let { GradeTile(it, subject.scoreType, schedule.date, null, text) }
 					if (schedule.sor != null) GradeTile(schedule.sor, subject.scoreType, schedule.date, text("grade_category_sor"), text, schedule.sorMax?.toDoubleOrNull(), schedule.sorMax, schedule.uuid, "sor", viewModel, navigator)
 					if (schedule.soch != null) GradeTile(schedule.soch, subject.scoreType, schedule.date, text("grade_category_soch"), text, schedule.sochMax?.toDoubleOrNull(), schedule.sochMax, schedule.uuid, "soch", viewModel, navigator)
 					if (!schedule.comment.isNullOrBlank()) CommentTile(schedule.comment, schedule.date, text)

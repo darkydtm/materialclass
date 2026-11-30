@@ -7,6 +7,14 @@ import org.junit.Test
 
 class ExtendedContractsTest {
 	@Test
+	fun journalPreservesSpecialMarksAndAttendance() {
+		val result = ContractMapper.mapJournalGrades("""{"data":{"a":{"attendance":"Н","formattedScore":{"mark":"Б","markMax":10}},"b":{"formattedScore":{"value":"П"}},"c":{"formattedScore":"Н"}}}""") as GatewayReadResult.Success
+		assertEquals(listOf("Б", "П", "Н"), result.value.grades.map { it.mark })
+		assertEquals("Н", result.value.grades.first().attendance)
+		assertEquals("10", result.value.grades.first().markMax)
+	}
+
+	@Test
 	fun mapsLessonThemeFromScheduleFields() {
 		val result = ContractMapper.mapSchedule("""{"data":{"days":[{"schedule":[{"scheduleUuid":"a","theme":{"name":"Fractions"}},{"scheduleUuid":"b","currentLessonTheme":"Geometry"},{"scheduleUuid":"c","themeName":"Algebra"}]}]}}""")
 		val lessons = (result as GatewayReadResult.Success).value.days.single().lessons

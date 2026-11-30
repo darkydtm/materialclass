@@ -269,6 +269,7 @@ private fun GradeCard(grade: GradeSchedule?, text: (String) -> String, viewModel
 	if (grade == null) return
 	val scores = listOf(grade.score to null, grade.sor to grade.sorMax, grade.soch to grade.sochMax)
 	Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+		attendanceMark(grade.attendance, grade.score)?.let { GradeTile(it, null, grade.date, null, text, compact = true) }
 		scores.forEachIndexed { index, (score, maximum) ->
 			if (!score.isNullOrBlank()) {
 				val comparisonType = listOf("formattedScore", "sor", "soch")[index]

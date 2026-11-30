@@ -615,6 +615,8 @@ internal enum class AssessmentKind {
 	Numeric,
 	Credit,
 	Fail,
+	Absent,
+	Excused,
 	Empty,
 }
 
@@ -623,12 +625,25 @@ internal fun assessmentKind(value: String?, scoreType: String? = null): Assessme
 	val normalizedType = scoreType?.trim()?.lowercase(Locale.ROOT).orEmpty()
 	return when {
 		normalizedValue.isBlank() -> AssessmentKind.Empty
+		normalizedValue == "н" -> AssessmentKind.Absent
+		normalizedValue in setOf("б", "п") -> AssessmentKind.Excused
 		normalizedValue.contains("незач") || normalizedValue.contains("не зач") || normalizedValue in setOf("fail", "failed", "not_pass") -> AssessmentKind.Fail
 		normalizedValue.contains("зач") || normalizedValue in setOf("pass", "passed", "credit") -> AssessmentKind.Credit
 		normalizedType in setOf("credit", "pass_fail", "pass-fail", "offset") -> if (normalizedValue.contains("незач") || normalizedValue.contains("не зач") || normalizedValue in setOf("fail", "failed", "not_pass")) AssessmentKind.Fail else AssessmentKind.Credit
 		else -> AssessmentKind.Numeric
 	}
 }
+
+internal fun specialGradeHue(kind: AssessmentKind): Float? = when (kind) {
+	AssessmentKind.Absent -> 0f
+	AssessmentKind.Excused -> 120f
+	else -> null
+}
+
+internal fun attendanceMark(attendance: String?, score: String?): String? =
+	attendance?.trim()?.takeIf {
+		assessmentKind(it) in setOf(AssessmentKind.Absent, AssessmentKind.Excused) && !it.equals(score?.trim(), ignoreCase = true)
+	}
 
 internal fun isCreditSubject(subject: GradeSubject): Boolean =
 	subject.scoreType?.trim()?.lowercase(Locale.ROOT) in setOf("credit", "pass_fail", "pass-fail", "offset") ||
@@ -677,7 +692,7 @@ internal fun assessmentText(value: String?, scoreType: String?, credit: String, 
 	AssessmentKind.Credit -> credit
 	AssessmentKind.Fail -> fail
 	AssessmentKind.Empty -> noData
-	AssessmentKind.Numeric -> value.orEmpty()
+	AssessmentKind.Numeric, AssessmentKind.Absent, AssessmentKind.Excused -> value.orEmpty()
 }
 
 internal fun assessmentWithMaximum(value: String?, scoreType: String?, maximum: String?, credit: String, fail: String, noData: String): String {
