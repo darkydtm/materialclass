@@ -1,5 +1,10 @@
 package org.materialclass.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -57,6 +62,12 @@ import org.materialclass.data.GradeSchedule
 import org.materialclass.grades.GradeCalculator
 import org.materialclass.grades.GradeCategory
 import org.materialclass.grades.GradeComponent
+
+internal fun gradeDate(value: String?): LocalDate? {
+	val date = value?.substringBefore('T')?.substringBefore(' ') ?: return null
+	return runCatching { LocalDate.parse(date) }.getOrNull()
+		?: runCatching { LocalDate.parse(date, DateTimeFormatter.ofPattern("dd.MM.yyyy")) }.getOrNull()
+}
 
 internal fun gradeComponents(schedules: List<GradeSchedule>): List<GradeComponent> {
 	val seen = mutableSetOf<List<String?>>()
@@ -203,6 +214,9 @@ internal fun GradeTile(value: String?, scoreType: String?, date: String?, type: 
 		Surface(shape = RoundedCornerShape(11.dp), color = gradeContainerColor(value, scoreType, maximum), contentColor = gradeContentColor(value, scoreType, maximum), modifier = Modifier.widthIn(min = 44.dp)) {
 			Box(modifier = Modifier.padding(horizontal = 8.dp, vertical = 12.dp), contentAlignment = Alignment.Center) {
 				Text(assessmentWithMaximum(value, scoreType, maximumLabel, text("credit"), text("fail"), text("no_data")), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+				if (gradeDate(date) == LocalDate.now()) {
+					Box(Modifier.align(Alignment.TopEnd).size(6.dp).background(MaterialTheme.colorScheme.primary, CircleShape))
+				}
 			}
 		}
 		if (!compact && !date.isNullOrBlank()) Text(date.substringBefore('T'), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
