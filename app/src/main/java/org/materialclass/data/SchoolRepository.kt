@@ -294,15 +294,11 @@ class SchoolRepositoryImpl(
 	private fun <T> handleResult(key: String, session: ActiveSession, result: GatewayReadResult<T>): Boolean = when (result) {
 		is GatewayReadResult.Success -> commit(key, session, result.value)
 		GatewayReadResult.Empty -> {
-			if (writeSlices(session, key, CachedSlice(EMPTY_PAYLOAD, now()))) {
-				states[key] = DataState.Empty
-				emptyOwners[key] = session
-				update(key, DataState.Empty)
-				true
-			} else {
-				handleFailure(key, AppError.Network)
-				false
-			}
+			writeSlices(session, key, CachedSlice(EMPTY_PAYLOAD, now()))
+			states[key] = DataState.Empty
+			emptyOwners[key] = session
+			update(key, DataState.Empty)
+			true
 		}
 		is GatewayReadResult.Failure -> { handleFailure(key, result.error); false }
 	}
@@ -342,10 +338,7 @@ class SchoolRepositoryImpl(
 		}.onFailure { exception ->
 			if (key.startsWith("grades:")) DiaryDiagnostics.record(DiaryStage.SERIALIZE, DiaryOutcome.FAILURE, exception = exception)
 		}.getOrNull()
-		if (payload == null || !writeSlices(session, key, CachedSlice(payload, snapshot.capturedAt))) {
-			handleFailure(key, AppError.Network)
-			return false
-		}
+		if (payload != null) writeSlices(session, key, CachedSlice(payload, snapshot.capturedAt))
 		states[key] = DataState.Ready(snapshot)
 		update(key, DataState.Ready(snapshot))
 		return true
@@ -380,8 +373,12 @@ class SchoolRepositoryImpl(
 	}
 
 	private fun writeSlices(session: ActiveSession, key: String, slice: CachedSlice): Boolean {
-		val existing = (store.read(session) as? SnapshotStoreRead.Hit)?.slices.orEmpty()
-		val saved = store.write(session, existing + (key to slice))
+		val existing = when (val result = runCatching { store.read(session) }.getOrDefault(SnapshotStoreRead.Unavailable)) {
+			is SnapshotStoreRead.Hit -> result.slices
+			SnapshotStoreRead.Missing -> emptyMap()
+			SnapshotStoreRead.Unavailable -> return false
+		}
+		val saved = runCatching { store.write(session, existing + (key to slice)) }.getOrDefault(false)
 		if (key.startsWith("grades:")) DiaryDiagnostics.record(DiaryStage.SNAPSHOT, if (saved) DiaryOutcome.SUCCESS else DiaryOutcome.FAILURE)
 		return saved
 	}

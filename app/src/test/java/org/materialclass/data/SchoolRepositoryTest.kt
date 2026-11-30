@@ -59,6 +59,21 @@ class SchoolRepositoryTest {
 	}
 
 	@Test
+	fun unavailableSnapshotIsNotOverwrittenAndNetworkResultIsPublished() {
+		val fixture = Fixture()
+		var writes = 0
+		val store = object : SnapshotStore {
+			override fun read(session: ActiveSession) = SnapshotStoreRead.Unavailable
+			override fun write(session: ActiveSession, slices: Map<String, CachedSlice>): Boolean { writes++; return true }
+		}
+		val repository = SchoolRepositoryImpl(fixture.gateway, fixture.sessions, store, { capturedAt })
+		fixture.gateway.scheduleResult = GatewayReadResult.Success(ScheduleModel(3, 1))
+		repository.refreshSchedule(range)
+		assertEquals(0, writes)
+		assertTrue(repository.observeSchedule(range).current is DataState.Ready)
+	}
+
+	@Test
 	fun loadDoesNotPublishCacheAfterLogoutDuringDiskRead() {
 		val sessionLock = java.util.concurrent.locks.ReentrantLock()
 		val started = CountDownLatch(1)
@@ -545,7 +560,7 @@ class SchoolRepositoryTest {
 			fixture.repository.refreshGrades("private-period")
 			assertTrue(messages.any { it.contains("stage=SERIALIZE outcome=SUCCESS") })
 			assertTrue(messages.any { it.contains("stage=SNAPSHOT outcome=FAILURE") })
-			assertTrue(messages.any { it.contains("stage=REPOSITORY outcome=FAILURE") && it.contains("error=Network") })
+			assertTrue(fixture.repository.observeGrades("private-period").current is DataState.Ready)
 			assertFalse(messages.joinToString().contains("private"))
 		} finally {
 			DiaryDiagnostics.sink = previous
