@@ -47,6 +47,7 @@ interface RepositoryGateway {
 	fun profile(): GatewayReadResult<ProfileModel>
 	fun logout(): GatewayReadResult<Unit> = GatewayReadResult.Success(Unit)
 	fun refreshSession(session: ActiveSession): Boolean = false
+	fun refreshSession(session: ActiveSession, rejectedToken: String): Boolean = refreshSession(session)
 }
 
 interface SessionAccess {
@@ -122,7 +123,7 @@ class SchoolRepositoryImpl(
 		if (token == null && gateway.refreshSession(session)) token = sessions.tokenFor(session)
 		if (token == null || sessions.currentSession() != session) return GatewayReadResult.Failure(AppError.LoginRequired)
 		var result = call(context(token, key))
-		if (result is GatewayReadResult.Failure && result.error == AppError.Unauthorized && sessions.currentSession() == session && gateway.refreshSession(session)) {
+		if (result is GatewayReadResult.Failure && result.error == AppError.Unauthorized && sessions.currentSession() == session && gateway.refreshSession(session, token)) {
 			val renewed = sessions.tokenFor(session)
 			if (renewed != null && sessions.currentSession() == session) result = call(context(renewed, key))
 		}
@@ -252,7 +253,7 @@ class SchoolRepositoryImpl(
 			GatewayReadResult.Failure(AppError.Network)
 		}
 		if (result is GatewayReadResult.Failure && result.error == AppError.Unauthorized && sessions.currentSession() == session) {
-			val refreshed = gateway.refreshSession(session)
+			val refreshed = gateway.refreshSession(session, token)
 			if (refreshed && sessions.currentSession() == session) {
 				val refreshedToken = sessions.tokenFor(session)
 				if (refreshedToken != null) {

@@ -81,6 +81,7 @@ class ApplicationRuntime(application: Application) {
 				override fun profile() = confirmedGateway.profile()
 				override fun logout() = confirmedGateway.logout()
 				override fun refreshSession(session: org.materialclass.data.ActiveSession): Boolean = confirmedGateway.refreshSession(session)
+				override fun refreshSession(session: org.materialclass.data.ActiveSession, rejectedToken: String): Boolean = confirmedGateway.refreshSession(session, rejectedToken)
 			},
 			sessions = sessionCoordinator,
 			store = EncryptedSnapshotStore(sessionCoordinator.cache(), sessionCoordinator),
