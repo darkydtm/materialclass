@@ -38,6 +38,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollBy
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.down
 import androidx.compose.ui.test.up
@@ -51,6 +53,34 @@ import java.util.concurrent.atomic.AtomicInteger
 class MaterialClassNavigationTest {
 	@get:Rule
 	val composeRule = createAndroidComposeRule<ComponentActivity>()
+
+	@Test
+	fun reselectingHomeScrollsItsVisibleListToTop() {
+		composeRule.setContent { Box(Modifier.height(400.dp)) { MaterialClassApp(startAuthenticated = true) } }
+		val home = composeRule.onNodeWithTag("home-list")
+		home.performScrollBy(0f, 200f)
+		check(home.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value() > 0f)
+		composeRule.onNodeWithTag("tab-home").performClick().assertIsSelected()
+		check(home.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value() == 0f)
+	}
+
+	@Test
+	fun reselectingSettingsScrollsRetainedPositionToTop() {
+		composeRule.setContent { Box(Modifier.height(400.dp)) { MaterialClassApp(startAuthenticated = true) } }
+		composeRule.onNodeWithTag("tab-settings").performClick().assertIsSelected()
+		val settings = composeRule.onNodeWithTag("settings-list")
+		settings.performScrollBy(0f, 200f)
+		val position = settings.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
+		check(position > 0f)
+		composeRule.onNodeWithTag("tab-home").performClick()
+		composeRule.onNodeWithTag("tab-settings").performClick().assertIsSelected()
+		check(settings.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value() == position)
+		composeRule.onNodeWithTag("tab-settings").performClick().assertIsSelected()
+		check(settings.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value() == 0f)
+		composeRule.onNodeWithTag("tab-home").performClick()
+		composeRule.onNodeWithTag("tab-settings").performClick()
+		check(settings.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value() == 0f)
+	}
 
 	@Test
 	fun loginFormRemainsAccessibleInShortWindow() {

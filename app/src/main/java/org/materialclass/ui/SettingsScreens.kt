@@ -38,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import org.materialclass.app.VibrationStrengthPolicy
@@ -55,7 +56,7 @@ internal fun SettingsScreen(
 	backgroundWork: Boolean,
 ) {
 	val context = LocalContext.current
-	Column(modifier = Modifier.fillMaxSize().padding(padding).verticalScroll(screenScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+	Column(modifier = Modifier.fillMaxSize().padding(padding).verticalScroll(screenScrollState()).testTag("settings-list").padding(20.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
 		Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
 			SettingRow(text("language"), text("language_${language.tag}")) {
 				val action = if (Build.VERSION.SDK_INT >= 33) Settings.ACTION_APP_LOCALE_SETTINGS else Settings.ACTION_APPLICATION_DETAILS_SETTINGS

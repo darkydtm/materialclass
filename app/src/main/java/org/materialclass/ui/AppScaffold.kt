@@ -24,6 +24,10 @@ import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -68,6 +72,8 @@ internal fun AppScaffold(
 ) {
 	val titleKey = route.titleKey()
 	val rootRoutes = primaryRoutes.toList()
+	val scrollTarget = remember(route) { ScreenScrollTarget() }
+	val scope = rememberCoroutineScope()
 	Scaffold(
 		topBar = {
 			CenterAlignedTopAppBar(
@@ -108,7 +114,16 @@ internal fun AppScaffold(
 								} else Modifier,
 							),
 							selected = route == itemRoute,
-							onClick = clickFeedback { navigator.goFrom(route, itemRoute) {} },
+							onClick = clickFeedback {
+								if (route == itemRoute && route == navigator.current) {
+									scope.launch {
+										if (route == AppRoute.Settings) scrollTarget.scroll?.animateScrollTo(0)
+										else scrollTarget.list?.animateScrollToItem(0)
+									}
+								} else {
+									navigator.goFrom(route, itemRoute) {}
+								}
+							},
 							icon = { Icon(itemRoute.icon(), contentDescription = null) },
 							label = { Text(text(itemRoute.labelKey())) },
 							colors = NavigationBarItemDefaults.colors(
@@ -125,39 +140,41 @@ internal fun AppScaffold(
 		},
 		snackbarHost = { SnackbarHost(snackbarHostState) },
 	) { padding ->
-		when (route) {
-				AppRoute.Home -> HomeScreen(padding, text, viewModel, navigator, onLessonSelected)
-				AppRoute.HomeError -> StateScreen(padding, text, "nav_home", "error_load", "error_load_body") { viewModel.retry(AppRoute.HomeError) }
-				AppRoute.HomeEmpty -> StateScreen(padding, text, "nav_home", "empty_day", "empty_day_body") { navigator.goFrom(route, AppRoute.Schedule) {} }
-				AppRoute.Schedule -> ScheduleScreen(padding, text, viewModel, navigator, selectedScheduleDay, onScheduleDaySelected, onLessonSelected)
-				AppRoute.ScheduleOffline -> StateScreen(padding, text, "week_title", "offline_title", "offline_body") { viewModel.retry(AppRoute.Schedule) }
-				AppRoute.LessonDetail -> LessonDetailScreen(padding, text, viewModel, selectedLesson)
-				AppRoute.Diary -> DiaryScreen(padding, text, viewModel, navigator, onSubjectSelected)
-				AppRoute.SubjectDetail -> SubjectDetailScreen(padding, text, viewModel, selectedSubject, navigator)
-				AppRoute.GradeComparison -> GradeComparisonScreen(padding, text, viewModel)
-				AppRoute.Debug -> DebugScreen(padding, text, onSimulateNotification)
-				AppRoute.Calculator -> CalculatorScreen(padding, text, viewModel, selectedSubject, false)
-				AppRoute.CalculatorMissing -> CalculatorScreen(padding, text, viewModel, selectedSubject, true)
-				AppRoute.Settings -> SettingsScreen(
-					padding,
-					text,
-					navigator,
-					language = language,
-					theme = theme,
-					newGradeNotifications = newGradeNotifications,
-					homeworkNotifications = homeworkNotifications,
-					backgroundWork = backgroundWork,
-				)
-				AppRoute.SettingsLanguage -> ChoiceScreen(padding, text, "language", AppLanguage.entries, language, onLanguage) { text("language_${it.tag}") }
-				AppRoute.SettingsTheme -> ChoiceScreen(padding, text, "theme", ThemeMode.entries, theme, onTheme) { mode ->
-					val key = if (mode == ThemeMode.BLACK) "theme_amoled" else "theme_${mode.name.lowercase(Locale.ROOT)}"
-					text(key)
-				}
-				AppRoute.SettingsNotifications -> NotificationsScreen(padding, text, newGradeNotifications, onNewGradeNotifications, homeworkNotifications, onHomeworkNotifications)
-				AppRoute.SettingsVibration -> VibrationScreen(padding, text)
-				AppRoute.BackgroundWork -> BackgroundWorkScreen(padding, text, backgroundWork, onBackgroundWork, backgroundInterval, onBackgroundInterval)
-				AppRoute.Profile -> ProfileScreen(padding, text, viewModel, onLogout)
-				else -> Unit
+		CompositionLocalProvider(LocalScreenScrollTarget provides scrollTarget) {
+			when (route) {
+					AppRoute.Home -> HomeScreen(padding, text, viewModel, navigator, onLessonSelected)
+					AppRoute.HomeError -> StateScreen(padding, text, "nav_home", "error_load", "error_load_body") { viewModel.retry(AppRoute.HomeError) }
+					AppRoute.HomeEmpty -> StateScreen(padding, text, "nav_home", "empty_day", "empty_day_body") { navigator.goFrom(route, AppRoute.Schedule) {} }
+					AppRoute.Schedule -> ScheduleScreen(padding, text, viewModel, navigator, selectedScheduleDay, onScheduleDaySelected, onLessonSelected)
+					AppRoute.ScheduleOffline -> StateScreen(padding, text, "week_title", "offline_title", "offline_body") { viewModel.retry(AppRoute.Schedule) }
+					AppRoute.LessonDetail -> LessonDetailScreen(padding, text, viewModel, selectedLesson)
+					AppRoute.Diary -> DiaryScreen(padding, text, viewModel, navigator, onSubjectSelected)
+					AppRoute.SubjectDetail -> SubjectDetailScreen(padding, text, viewModel, selectedSubject, navigator)
+					AppRoute.GradeComparison -> GradeComparisonScreen(padding, text, viewModel)
+					AppRoute.Debug -> DebugScreen(padding, text, onSimulateNotification)
+					AppRoute.Calculator -> CalculatorScreen(padding, text, viewModel, selectedSubject, false)
+					AppRoute.CalculatorMissing -> CalculatorScreen(padding, text, viewModel, selectedSubject, true)
+					AppRoute.Settings -> SettingsScreen(
+						padding,
+						text,
+						navigator,
+						language = language,
+						theme = theme,
+						newGradeNotifications = newGradeNotifications,
+						homeworkNotifications = homeworkNotifications,
+						backgroundWork = backgroundWork,
+					)
+					AppRoute.SettingsLanguage -> ChoiceScreen(padding, text, "language", AppLanguage.entries, language, onLanguage) { text("language_${it.tag}") }
+					AppRoute.SettingsTheme -> ChoiceScreen(padding, text, "theme", ThemeMode.entries, theme, onTheme) { mode ->
+						val key = if (mode == ThemeMode.BLACK) "theme_amoled" else "theme_${mode.name.lowercase(Locale.ROOT)}"
+						text(key)
+					}
+					AppRoute.SettingsNotifications -> NotificationsScreen(padding, text, newGradeNotifications, onNewGradeNotifications, homeworkNotifications, onHomeworkNotifications)
+					AppRoute.SettingsVibration -> VibrationScreen(padding, text)
+					AppRoute.BackgroundWork -> BackgroundWorkScreen(padding, text, backgroundWork, onBackgroundWork, backgroundInterval, onBackgroundInterval)
+					AppRoute.Profile -> ProfileScreen(padding, text, viewModel, onLogout)
+					else -> Unit
+			}
 		}
 	}
 }

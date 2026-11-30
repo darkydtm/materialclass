@@ -18,6 +18,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -77,21 +78,33 @@ internal class ScrollPositions {
 	}
 }
 
+internal class ScreenScrollTarget {
+	var scroll: ScrollState? = null
+	var list: LazyListState? = null
+}
+
 internal val LocalScrollPositions = staticCompositionLocalOf<ScrollPositions?> { null }
 internal val LocalScrollRoute = staticCompositionLocalOf { "" }
+internal val LocalScreenScrollTarget = staticCompositionLocalOf<ScreenScrollTarget?> { null }
 
 @Composable
 internal fun screenScrollState(key: String = "main", contentReady: Boolean = true): ScrollState {
 	val temporary = rememberScrollState()
 	val positions = LocalScrollPositions.current
-	return if (contentReady && positions != null) positions.scroll("${LocalScrollRoute.current}:$key") else temporary
+	val target = LocalScreenScrollTarget.current
+	val state = if (contentReady && positions != null) positions.scroll("${LocalScrollRoute.current}:$key") else temporary
+	SideEffect { if (key == "main") target?.scroll = state }
+	return state
 }
 
 @Composable
 internal fun screenListState(contentReady: Boolean = true): LazyListState {
 	val temporary = rememberLazyListState()
 	val positions = LocalScrollPositions.current
-	return if (contentReady && positions != null) positions.list(LocalScrollRoute.current) else temporary
+	val target = LocalScreenScrollTarget.current
+	val state = if (contentReady && positions != null) positions.list(LocalScrollRoute.current) else temporary
+	SideEffect { target?.list = state }
+	return state
 }
 
 @Composable
