@@ -59,6 +59,22 @@ class MaterialClassNavigationTest {
 		composeRule.onNodeWithTag("login-button").performScrollTo().assertIsDisplayed()
 	}
 
+
+	@Test
+	fun unauthenticatedSettingsReturnsToLoginWithoutMainNavigation() {
+		composeRule.setContent { MaterialClassApp() }
+		composeRule.onNodeWithTag("login-settings").assertIsDisplayed().performClick()
+		composeRule.onNodeWithTag("tab-home").assertDoesNotExist()
+		composeRule.onNodeWithTag("back").assertIsDisplayed()
+		val theme = composeRule.activity.getString(org.materialclass.R.string.theme)
+		composeRule.onNodeWithText(theme).performClick()
+		composeRule.onNodeWithTag("back").performClick()
+		composeRule.onNodeWithTag("tab-home").assertDoesNotExist()
+		composeRule.onNodeWithTag("back").performClick()
+		composeRule.onNodeWithTag("login-settings").assertIsDisplayed()
+		composeRule.onNodeWithTag("login-input").assertIsDisplayed()
+	}
+
 	@Test
 	fun scheduleKeepsSelectedDayAcrossTabsWithRealScheduleDays() {
 		val schedule = org.materialclass.data.ScheduleModel(5, 5, listOf(

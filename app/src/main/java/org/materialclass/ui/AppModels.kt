@@ -74,7 +74,7 @@ class AppNavigator(start: AppRoute) {
 
 	fun go(next: AppRoute) {
 		if (current == next) return
-		if (next in primaryRoutes && current !in loginRoutes) {
+		if (next in primaryRoutes && stack.first() !in loginRoutes) {
 			stack.clear()
 			stack += next
 		} else {

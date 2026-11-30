@@ -39,6 +39,7 @@ import java.util.Locale
 @Composable
 internal fun AppScaffold(
 	navigator: AppNavigator,
+	authenticated: Boolean = true,
 	route: AppRoute = navigator.current,
 	text: (String) -> String,
 	viewModel: SchoolViewModel,
@@ -73,14 +74,14 @@ internal fun AppScaffold(
 				colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
 				title = { Text(text(titleKey)) },
 				navigationIcon = {
-					if (route !in rootRoutes) {
+					if (route !in rootRoutes || !authenticated) {
 						IconButton(onClick = clickFeedback(onBack), modifier = Modifier.testTag("back")) {
 							Icon(Icons.Default.ArrowBack, contentDescription = text("back"))
 						}
 					}
 				},
 				actions = {
-					if (route in rootRoutes) {
+					if (route in rootRoutes && authenticated) {
 						IconButton(onClick = clickFeedback { navigator.goFrom(route, AppRoute.Profile) {} }) {
 							Icon(Icons.Default.AccountCircle, contentDescription = text("profile"))
 						}
@@ -89,7 +90,7 @@ internal fun AppScaffold(
 			)
 		},
 		bottomBar = {
-			if (route in rootRoutes) {
+			if (route in rootRoutes && authenticated) {
 				NavigationBar(
 					modifier = Modifier.navigationBarsPadding(),
 					containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),

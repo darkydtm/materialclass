@@ -87,11 +87,13 @@ fun MaterialClassApp(
 	}
 	val snackbarHostState = remember { SnackbarHostState() }
 	var backLayout by remember { mutableStateOf<PredictiveBackLayout?>(null) }
+	var authenticated by remember { mutableStateOf(startAuthenticated) }
 	val currentRoute = navigator.current
-	BackHandler(enabled = currentRoute in primaryRoutes && currentRoute != AppRoute.Home) {
+	val secondaryRoute = currentRoute !in loginRoutes && (currentRoute !in primaryRoutes || !authenticated)
+	BackHandler(enabled = authenticated && currentRoute in primaryRoutes && currentRoute != AppRoute.Home) {
 		navigator.handlePrimaryBack()
 	}
-	PredictiveBackHandler(enabled = currentRoute !in loginRoutes && currentRoute !in primaryRoutes && navigator.canGoBack()) { events ->
+	PredictiveBackHandler(enabled = secondaryRoute && navigator.canGoBack()) { events ->
 		try {
 			events.collect { event -> backLayout?.setPredictiveProgress(event.progress) }
 			backLayout?.commitPredictiveBack()
@@ -100,7 +102,10 @@ fun MaterialClassApp(
 		}
 	}
 	LaunchedEffect(viewModel.loginState) {
-		if (viewModel.loginState == LoginUiState.Confirmed) navigator.reset(AppRoute.Home)
+		if (viewModel.loginState == LoginUiState.Confirmed) {
+			authenticated = true
+			navigator.reset(AppRoute.Home)
+		}
 	}
 
 	MaterialClassTheme(theme) {
@@ -109,7 +114,7 @@ fun MaterialClassApp(
 		val renderRoute: @Composable (AppRoute) -> Unit = { route ->
 			CompositionLocalProvider(LocalClickFeedback provides onClickFeedback) {
 				if (route in loginRoutes) {
-					LoginFlow(text, viewModel)
+					LoginFlow(text, viewModel) { navigator.goFrom(route, AppRoute.Settings) {} }
 				} else {
 					AppScaffold(
 						navigator = navigator,
@@ -135,7 +140,7 @@ fun MaterialClassApp(
 						onBackgroundWork = { backgroundWork = it; onNotificationSettingsChange { actualPreferences.setBackgroundWork(it) }; onBackgroundSettingsChanged() },
 						backgroundInterval = backgroundInterval,
 						onBackgroundInterval = { backgroundInterval = it; actualPreferences.setBackgroundInterval(it); onBackgroundSettingsChanged() },
-						onLogout = { viewModel.logout(); navigator.reset(AppRoute.Login) },
+						onLogout = { authenticated = false; viewModel.logout(); navigator.reset(AppRoute.Login) },
 						onBack = { if (backLayout != null) backLayout?.commitPredictiveBack() else navigator.back() },
 						onSimulateNotification = onSimulateNotification,
 					)
@@ -148,7 +153,7 @@ fun MaterialClassApp(
 			update = { layout ->
 				layout.updateLayers(
 					backgroundColor = backgroundColor,
-					gestureEnabled = currentRoute !in loginRoutes && currentRoute !in primaryRoutes && navigator.canGoBack() && previousRoute != null,
+					gestureEnabled = secondaryRoute && navigator.canGoBack() && previousRoute != null,
 					previousRoute = previousRoute,
 					currentRoute = currentRoute,
 					previousContent = previousRoute?.let { route -> { renderRoute(route) } },
