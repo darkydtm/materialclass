@@ -99,6 +99,7 @@ class SchoolRepositoryImpl(
 ) : SchoolRepository {
 	private val lock = Any()
 	private val states = mutableMapOf<String, DataState<*>>()
+	private val emptyOwners = mutableMapOf<String, ActiveSession>()
 	private val observations = mutableMapOf<String, RepositoryObservation<*>>()
 	private val revisions = mutableMapOf<String, Long>()
 	private val requestedSlices = mutableSetOf<Pair<ActiveSession, String>>()
@@ -161,11 +162,12 @@ class SchoolRepositoryImpl(
 			if (sessions.currentSession() != session) return@withSessionLock false
 			synchronized(lock) {
 				if ((session to key) in requestedSlices) return@synchronized false
-				val state = states[key]?.takeIf { snapshotFor(it, session) != null } ?: restored?.also {
+				val state = states[key]?.takeIf { snapshotFor(it, session) != null || (it is DataState.Empty && emptyOwners[key] == session) } ?: restored?.also {
 					states[key] = it
+					if (it is DataState.Empty) emptyOwners[key] = session
 					update(key, it)
 				}
-				if (state != null && snapshotFor(state, session) == null) {
+				if (state != null && snapshotFor(state, session) == null && state !is DataState.Empty) {
 					states.remove(key)
 					update(key, DataState.Loading)
 				}
@@ -187,13 +189,21 @@ class SchoolRepositoryImpl(
 	}
 
 	@Suppress("UNCHECKED_CAST")
-	private fun <T> observation(key: String): RepositoryObservation<T> = synchronized(lock) {
+	private fun <T> observation(key: String): RepositoryObservation<T> = sessions.withSessionLock { synchronized(lock) {
+		val session = sessions.currentSession()
+		val state = states[key]
+		val hasSnapshot = state is DataState.Ready<*> || state is DataState.Stale<*> || (state is DataState.Error<*> && state.snapshot != null) || (state is DataState.Offline<*> && state.snapshot != null)
+		if ((state is DataState.Empty && emptyOwners[key] != session) || (hasSnapshot && (session == null || snapshotFor(state, session) == null))) {
+			states.remove(key)
+			emptyOwners.remove(key)
+			update(key, DataState.Loading)
+		}
 		@Suppress("UNCHECKED_CAST")
 		(observations[key] as RepositoryObservation<T>?)
 			?: RepositoryObservation(states[key] as DataState<T>? ?: DataState.Loading).also {
 				observations[key] = it
 			}
-	}
+	} }
 
 	private fun <T> refresh(key: String, expectedSession: ActiveSession? = null, call: (ReadContext) -> GatewayReadResult<T>): Boolean {
 		if (key.startsWith("grades:")) DiaryDiagnostics.record(DiaryStage.REPOSITORY, DiaryOutcome.START)
@@ -202,13 +212,18 @@ class SchoolRepositoryImpl(
 			return false
 		}
 		if (expectedSession != null && session != expectedSession) return false
+		observation<Any>(key)
 		val revision = synchronized(lock) { (revisions[key] ?: 0L).plus(1).also { revisions[key] = it } }
 		val needsRestore = synchronized(lock) { states[key] == null || snapshotFor(states[key], session) == null }
 		if (needsRestore) {
 			val cached = readSlice<T>(key, session)
 			if (cached != null) sessions.withSessionLock {
 				if (sessions.currentSession() == session) synchronized(lock) {
-					if (states[key] == null || snapshotFor(states[key], session) == null) { states[key] = cached; update(key, cached) }
+					if (states[key] == null || snapshotFor(states[key], session) == null) {
+						states[key] = cached
+						if (cached is DataState.Empty) emptyOwners[key] = session
+						update(key, cached)
+					}
 				}
 			}
 		}
@@ -281,6 +296,7 @@ class SchoolRepositoryImpl(
 		GatewayReadResult.Empty -> {
 			if (writeSlices(session, key, CachedSlice(EMPTY_PAYLOAD, now()))) {
 				states[key] = DataState.Empty
+				emptyOwners[key] = session
 				update(key, DataState.Empty)
 				true
 			} else {
@@ -294,6 +310,10 @@ class SchoolRepositoryImpl(
 	private fun handleFailure(key: String, error: AppError) {
 		if (key.startsWith("grades:")) DiaryDiagnostics.record(DiaryStage.REPOSITORY, DiaryOutcome.FAILURE, error = error)
 		val previous = states[key]
+		if (previous is DataState.Empty) {
+			emitFailure(key, error)
+			return
+		}
 		val snapshot = when (previous) {
 			is DataState.Ready<*> -> previous.snapshot
 			is DataState.Stale<*> -> previous.snapshot

@@ -37,6 +37,28 @@ class SchoolRepositoryTest {
 	}
 
 	@Test
+	fun cachedEmptySurvivesFailedRefresh() {
+		val fixture = Fixture()
+		fixture.gateway.scheduleResult = GatewayReadResult.Empty
+		fixture.repository.refreshSchedule(range)
+		fixture.gateway.scheduleResult = GatewayReadResult.Failure(AppError.Offline)
+		val restarted = SchoolRepositoryImpl(fixture.gateway, fixture.sessions, fixture.store, { capturedAt })
+		restarted.loadSchedule(range)
+		assertTrue(restarted.observeSchedule(range).current is DataState.Empty)
+	}
+
+	@Test
+	fun emptyStateIsNotReusedForAnotherSession() {
+		val fixture = Fixture()
+		fixture.gateway.scheduleResult = GatewayReadResult.Empty
+		fixture.repository.refreshSchedule(range)
+		fixture.sessions.active = ActiveSession(AccountId("other-account"), Generation(2))
+		fixture.gateway.scheduleResult = GatewayReadResult.Failure(AppError.Offline)
+		fixture.repository.refreshSchedule(range)
+		assertTrue(fixture.repository.observeSchedule(range).current is DataState.Offline)
+	}
+
+	@Test
 	fun loadDoesNotPublishCacheAfterLogoutDuringDiskRead() {
 		val sessionLock = java.util.concurrent.locks.ReentrantLock()
 		val started = CountDownLatch(1)
