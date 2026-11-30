@@ -399,17 +399,26 @@ class SchoolViewModel(
 			quarterNotStarted = true
 			return
 		}
+		fun observeAndLoad(selected: String) {
+			source.observeGrades(selected).observe { state ->
+				android.os.Handler(android.os.Looper.getMainLooper()).post {
+					if (gradesRequest == request && gradesPeriod == selected && !quarterNotStarted) gradesState = state
+				}
+			}
+			io.execute { source.loadGrades(selected) }
+		}
+		observeAndLoad(period)
 		io.execute {
 			val periods = cachedPeriods ?: source.diaryPeriods()
 			android.os.Handler(android.os.Looper.getMainLooper()).post {
 				if (gradesRequest != request || gradesPeriod != period) return@post
 				if (periods is org.materialclass.api.GatewayReadResult.Success) diaryPeriods = periods
-				val selected = if (initialQuarterPending) {
-					initialQuarterPending = false
-					org.materialclass.notifications.SelectedPeriodRange.current(periods, LocalDate.now()) ?: period
-				} else period
+				val currentPeriod = if (initialQuarterPending) org.materialclass.notifications.SelectedPeriodRange.current(periods, LocalDate.now()) else null
+				if (currentPeriod != null) initialQuarterPending = false
+				val selected = currentPeriod ?: period
 				if (selected != gradesPeriod) {
 					gradesPeriod = selected
+					gradesState = DataState.Loading
 					onGradesPeriod(selected)
 				}
 				val range = org.materialclass.notifications.SelectedPeriodRange.resolve(selected, periods)
@@ -417,12 +426,7 @@ class SchoolViewModel(
 					quarterNotStarted = true
 					return@post
 				}
-				source.observeGrades(selected).observe { state ->
-					android.os.Handler(android.os.Looper.getMainLooper()).post {
-						if (gradesRequest == request && gradesPeriod == selected) gradesState = state
-					}
-				}
-				io.execute { source.loadGrades(selected) }
+				if (selected != period) observeAndLoad(selected)
 			}
 		}
 	}
