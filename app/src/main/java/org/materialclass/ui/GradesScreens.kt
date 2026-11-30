@@ -1,5 +1,7 @@
 package org.materialclass.ui
 
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -57,6 +59,15 @@ import org.materialclass.data.GradeSchedule
 import org.materialclass.grades.GradeCalculator
 import org.materialclass.grades.GradeCategory
 import org.materialclass.grades.GradeComponent
+
+internal fun gradeDate(value: String?): LocalDate? {
+	val date = value?.substringBefore('T')?.substringBefore(' ') ?: return null
+	return runCatching { LocalDate.parse(date) }.getOrNull()
+		?: runCatching { LocalDate.parse(date, DateTimeFormatter.ofPattern("dd.MM.yyyy")) }.getOrNull()
+}
+
+internal fun sortedGradeSchedules(schedules: List<GradeSchedule>): List<GradeSchedule> =
+	schedules.sortedWith(compareByDescending { gradeDate(it.date) })
 
 internal fun gradeComponents(schedules: List<GradeSchedule>): List<GradeComponent> {
 	val seen = mutableSetOf<List<String?>>()
@@ -144,7 +155,7 @@ private fun SubjectCard(subject: GradeSubject, text: (String) -> String, viewMod
 				HorizontalDivider()
 				Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
 					if (subject.schedules.any { it.score != null || it.sor != null || it.soch != null }) {
-						subject.schedules.forEach { schedule ->
+						sortedGradeSchedules(subject.schedules).forEach { schedule ->
 							if (schedule.score != null) GradeTile(schedule.score, subject.scoreType, schedule.date, text("grade_category_fo"), text, schedule.markMax?.toDouble(), uuid = schedule.uuid, comparisonType = "formattedScore", viewModel = viewModel, navigator = navigator)
 							if (schedule.sor != null) GradeTile(schedule.sor, subject.scoreType, schedule.date, text("grade_category_sor"), text, schedule.sorMax?.toDoubleOrNull(), schedule.sorMax, schedule.uuid, "sor", viewModel, navigator)
 							if (schedule.soch != null) GradeTile(schedule.soch, subject.scoreType, schedule.date, text("grade_category_soch"), text, schedule.sochMax?.toDoubleOrNull(), schedule.sochMax, schedule.uuid, "soch", viewModel, navigator)
@@ -254,7 +265,7 @@ internal fun SubjectDetailScreen(padding: PaddingValues, text: (String) -> Strin
 		if (scoredSchedules.isNotEmpty()) {
 			Text("${scoredSchedules.sumOf { listOf(it.score, it.sor, it.soch).count { value -> value != null } }}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
 			androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-				scoredSchedules.forEach { schedule ->
+				sortedGradeSchedules(scoredSchedules).forEach { schedule ->
 					if (schedule.score != null) GradeTile(schedule.score, subject.scoreType, schedule.date, text("grade_category_fo"), text, schedule.markMax?.toDouble(), uuid = schedule.uuid, comparisonType = "formattedScore", viewModel = viewModel, navigator = navigator)
 					if (schedule.sor != null) GradeTile(schedule.sor, subject.scoreType, schedule.date, text("grade_category_sor"), text, schedule.sorMax?.toDoubleOrNull(), schedule.sorMax, schedule.uuid, "sor", viewModel, navigator)
 					if (schedule.soch != null) GradeTile(schedule.soch, subject.scoreType, schedule.date, text("grade_category_soch"), text, schedule.sochMax?.toDoubleOrNull(), schedule.sochMax, schedule.uuid, "soch", viewModel, navigator)

@@ -6,6 +6,15 @@ import org.junit.Test
 
 class UiModelTest {
 	@Test
+	fun gradeSchedulesSortNewestFirst() {
+		val old = org.materialclass.data.GradeSchedule("old", "2026-11-01T12:00:00", null, 10, null)
+		val recent = old.copy(uuid = "new", date = "30.11.2026")
+		val unknown = old.copy(uuid = "unknown", date = null)
+		assertEquals(listOf(recent, old, unknown), sortedGradeSchedules(listOf(old, unknown, recent)))
+		assertEquals(java.time.LocalDate.of(2026, 11, 30), gradeDate(recent.date))
+	}
+
+	@Test
 	fun subjectFinalGradeUsesAvailableMarksWhenServerGradeIsMissing() {
 		val subject = org.materialclass.data.GradeSubject(
 			subjectName = "Math",
