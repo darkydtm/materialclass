@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.border
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -114,7 +113,7 @@ private fun LoginScreen(text: (String) -> String, viewModel: SchoolViewModel, on
 			Column(
 				modifier = Modifier.fillMaxSize()
 					.imePadding()
-					.verticalScroll(rememberScrollState())
+					.verticalScroll(screenScrollState())
 					.padding(start = 24.dp, end = 24.dp, top = 64.dp, bottom = 24.dp)
 					.testTag("login-screen"),
 				verticalArrangement = Arrangement.Center,

@@ -1,11 +1,22 @@
 package org.materialclass.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.material3.Text
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.test.junit4.StateRestorationTester
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertSame
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
@@ -28,6 +39,56 @@ import org.junit.runner.RunWith
 class PredictiveBackLayoutTest {
 	@get:Rule
 	val composeRule = createAndroidComposeRule<ComponentActivity>()
+
+	@Test
+	fun restoredListPositionWaitsForAsyncContent() {
+		val restoration = StateRestorationTester(composeRule)
+		var ready by mutableStateOf(true)
+		lateinit var visibleState: LazyListState
+		restoration.setContent {
+			val positions = rememberSaveable(saver = ScrollPositions.Saver) { ScrollPositions() }
+			CompositionLocalProvider(LocalScrollPositions provides positions, LocalScrollRoute provides "Diary") {
+				visibleState = screenListState(contentReady = ready)
+				LazyColumn(state = visibleState, modifier = Modifier.fillMaxSize().testTag("async-list")) {
+					items(if (ready) 100 else 1) { Text("Item $it") }
+				}
+			}
+		}
+		composeRule.onNodeWithTag("async-list").performScrollToIndex(50)
+		composeRule.runOnIdle {
+			assertEquals(50, visibleState.firstVisibleItemIndex)
+			ready = false
+		}
+		composeRule.waitForIdle()
+		restoration.emulateSavedInstanceStateRestore()
+		composeRule.runOnIdle { assertEquals(0, visibleState.firstVisibleItemIndex); ready = true }
+		composeRule.runOnIdle { assertEquals(50, visibleState.firstVisibleItemIndex) }
+	}
+
+	@Test
+	fun scrollPositionsRestoreAndClearAcrossScreens() {
+		val restoration = StateRestorationTester(composeRule)
+		lateinit var positions: ScrollPositions
+		restoration.setContent {
+			positions = rememberSaveable(saver = ScrollPositions.Saver) { ScrollPositions() }
+		}
+		composeRule.runOnIdle {
+			runBlocking {
+				positions.scroll("Settings:main").scrollTo(120)
+			}
+			assertSame(positions.list("Diary"), positions.list("Diary"))
+			assertSame(positions.scroll("Settings:main"), positions.scroll("Settings:main"))
+			assertNotSame(positions.scroll("Settings:main"), positions.scroll("Profile:main"))
+		}
+		restoration.emulateSavedInstanceStateRestore()
+		composeRule.runOnIdle {
+			assertEquals(120, positions.scroll("Settings:main").value)
+			assertEquals(0, positions.list("Diary").firstVisibleItemIndex)
+			positions.clear()
+			assertEquals(0, positions.scroll("Settings:main").value)
+			assertEquals(0, positions.list("Diary").firstVisibleItemIndex)
+		}
+	}
 
 	@Test
 	fun consecutiveEdgeSwipesNavigateImmediatelyAfterFirstClose() {

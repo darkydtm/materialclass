@@ -4,7 +4,11 @@ package org.materialclass.ui
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -18,7 +22,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.mapSaver
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
@@ -33,6 +39,60 @@ import org.materialclass.api.LoginCredentials
 import org.materialclass.api.RequestCancellation
 import org.materialclass.data.SchoolRepository
 import org.materialclass.ui.theme.MaterialClassTheme
+
+internal class ScrollPositions {
+	private val scrollStates = mutableMapOf<String, ScrollState>()
+	private val listStates = mutableMapOf<String, LazyListState>()
+
+	fun scroll(key: String): ScrollState = scrollStates.getOrPut(key) { ScrollState(0) }
+	fun list(key: String): LazyListState = listStates.getOrPut(key) { LazyListState() }
+
+	fun clear() {
+		scrollStates.clear()
+		listStates.clear()
+	}
+
+	companion object {
+		val Saver = mapSaver<ScrollPositions>(
+			save = { positions ->
+				buildMap<String, Any> {
+					positions.scrollStates.forEach { (key, state) -> put("s:$key", state.value) }
+					positions.listStates.forEach { (key, state) -> put("l:$key", arrayListOf(state.firstVisibleItemIndex, state.firstVisibleItemScrollOffset)) }
+				}
+			},
+			restore = { saved ->
+				ScrollPositions().apply {
+					saved.forEach { (key, value) ->
+						when {
+							key.startsWith("s:") -> scrollStates[key.drop(2)] = ScrollState(value as Int)
+							key.startsWith("l:") -> {
+								val position = value as List<*>
+								listStates[key.drop(2)] = LazyListState(position[0] as Int, position[1] as Int)
+							}
+						}
+					}
+				}
+			},
+		)
+	}
+}
+
+internal val LocalScrollPositions = staticCompositionLocalOf<ScrollPositions?> { null }
+internal val LocalScrollRoute = staticCompositionLocalOf { "" }
+
+@Composable
+internal fun screenScrollState(key: String = "main", contentReady: Boolean = true): ScrollState {
+	val temporary = rememberScrollState()
+	val positions = LocalScrollPositions.current
+	return if (contentReady && positions != null) positions.scroll("${LocalScrollRoute.current}:$key") else temporary
+}
+
+@Composable
+internal fun screenListState(contentReady: Boolean = true): LazyListState {
+	val temporary = rememberLazyListState()
+	val positions = LocalScrollPositions.current
+	return if (contentReady && positions != null) positions.list(LocalScrollRoute.current) else temporary
+}
 
 @Composable
 fun MaterialClassApp(
@@ -62,6 +122,7 @@ fun MaterialClassApp(
 	var backgroundWork by remember(actualPreferences) { mutableStateOf(actualPreferences.backgroundWork()) }
 	var backgroundInterval by remember(actualPreferences) { mutableStateOf(actualPreferences.backgroundInterval()) }
 	val navigator = remember { AppNavigator(if (startAuthenticated) AppRoute.Home else AppRoute.Login) }
+	val scrollPositions = rememberSaveable(saver = ScrollPositions.Saver) { ScrollPositions() }
 	val viewModel = remember(repository, loginHandler, cancellableLoginHandler) {
 		SchoolViewModel(
 			repository = repository,
@@ -112,7 +173,16 @@ fun MaterialClassApp(
 		val backgroundColor = MaterialTheme.colorScheme.background.toArgb()
 		val previousRoute = navigator.previousOrNull()
 		val renderRoute: @Composable (AppRoute) -> Unit = { route ->
-			CompositionLocalProvider(LocalClickFeedback provides onClickFeedback) {
+			val scrollRoute = when (route) {
+				AppRoute.SubjectDetail, AppRoute.Calculator, AppRoute.CalculatorMissing -> "${route.name}:$selectedSubject"
+				AppRoute.LessonDetail -> "${route.name}:$selectedLesson"
+				else -> route.name
+			}
+			CompositionLocalProvider(
+				LocalClickFeedback provides onClickFeedback,
+				LocalScrollPositions provides scrollPositions,
+				LocalScrollRoute provides scrollRoute,
+			) {
 				if (route in loginRoutes) {
 					LoginFlow(text, viewModel) { navigator.goFrom(route, AppRoute.Settings) {} }
 				} else {
@@ -141,7 +211,7 @@ fun MaterialClassApp(
 						onBackgroundWork = { backgroundWork = it; onNotificationSettingsChange { actualPreferences.setBackgroundWork(it) }; onBackgroundSettingsChanged() },
 						backgroundInterval = backgroundInterval,
 						onBackgroundInterval = { backgroundInterval = it; actualPreferences.setBackgroundInterval(it); onBackgroundSettingsChanged() },
-						onLogout = { authenticated = false; viewModel.logout(); navigator.reset(AppRoute.Login) },
+						onLogout = { scrollPositions.clear(); authenticated = false; viewModel.logout(); navigator.reset(AppRoute.Login) },
 						onBack = { if (backLayout != null) backLayout?.commitPredictiveBack() else navigator.back() },
 						onSimulateNotification = onSimulateNotification,
 					)
