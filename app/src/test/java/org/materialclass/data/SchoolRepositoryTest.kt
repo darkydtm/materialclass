@@ -27,10 +27,63 @@ class SchoolRepositoryTest {
 		val count = fixture.gateway.scheduleCalls
 		val recreated = SchoolRepositoryImpl(fixture.gateway, fixture.sessions, fixture.store, { capturedAt })
 
+		val states = mutableListOf<DataState<ScheduleModel>>()
+		recreated.observeSchedule(range).observe { states.add(it) }
 		recreated.loadSchedule(range)
 
-		assertTrue(recreated.observeSchedule(range).current is DataState.Stale)
-		assertEquals(count, fixture.gateway.scheduleCalls)
+		assertTrue(states.any { it is DataState.Stale })
+		assertTrue(states.last() is DataState.Ready)
+		assertEquals(count + 1, fixture.gateway.scheduleCalls)
+	}
+
+	@Test
+	fun cachedEmptySurvivesFailedRefresh() {
+		val fixture = Fixture()
+		fixture.gateway.scheduleResult = GatewayReadResult.Empty
+		fixture.repository.refreshSchedule(range)
+		fixture.gateway.scheduleResult = GatewayReadResult.Failure(AppError.Offline)
+		val restarted = SchoolRepositoryImpl(fixture.gateway, fixture.sessions, fixture.store, { capturedAt })
+		restarted.loadSchedule(range)
+		assertTrue(restarted.observeSchedule(range).current is DataState.Empty)
+	}
+
+	@Test
+	fun emptyStateIsNotReusedForAnotherSession() {
+		val fixture = Fixture()
+		fixture.gateway.scheduleResult = GatewayReadResult.Empty
+		fixture.repository.refreshSchedule(range)
+		fixture.sessions.active = ActiveSession(AccountId("other-account"), Generation(2))
+		fixture.gateway.scheduleResult = GatewayReadResult.Failure(AppError.Offline)
+		fixture.repository.refreshSchedule(range)
+		assertTrue(fixture.repository.observeSchedule(range).current is DataState.Offline)
+	}
+
+	@Test
+	fun unavailableSnapshotIsNotOverwrittenAndNetworkResultIsPublished() {
+		val fixture = Fixture()
+		var writes = 0
+		val store = object : SnapshotStore {
+			override fun read(session: ActiveSession) = SnapshotStoreRead.Unavailable
+			override fun write(session: ActiveSession, slices: Map<String, CachedSlice>): Boolean { writes++; return true }
+		}
+		val repository = SchoolRepositoryImpl(fixture.gateway, fixture.sessions, store, { capturedAt })
+		fixture.gateway.scheduleResult = GatewayReadResult.Success(ScheduleModel(3, 1))
+		repository.refreshSchedule(range)
+		assertEquals(0, writes)
+		assertTrue(repository.observeSchedule(range).current is DataState.Ready)
+	}
+
+	@Test
+	fun newSliceEvictsOldestWhenCacheIsFull() {
+		val fixture = Fixture()
+		val slices = (0 until 64).associate { "old:$it" to CachedSlice(byteArrayOf(1), capturedAt.minusSeconds((64 - it).toLong())) }
+		fixture.store.write(session, slices)
+		fixture.gateway.scheduleResult = GatewayReadResult.Success(ScheduleModel(3, 1))
+		fixture.repository.refreshSchedule(range)
+		val saved = (fixture.store.read(session) as SnapshotStoreRead.Hit).slices
+		assertEquals(64, saved.size)
+		assertFalse(saved.containsKey("old:0"))
+		assertTrue(saved.keys.any { it.startsWith("schedule:") })
 	}
 
 	@Test
@@ -155,7 +208,7 @@ class SchoolRepositoryTest {
 	}
 
 	@Test
-	fun tabLoadUsesStoredSnapshotWithoutNetworkRequest() {
+	fun tabLoadUsesStoredSnapshotAndRefreshesOnce() {
 		val fixture = Fixture()
 		fixture.gateway.scheduleResult = GatewayReadResult.Success(ScheduleModel(3, 1))
 		fixture.repository.refreshSchedule(range)
@@ -163,8 +216,8 @@ class SchoolRepositoryTest {
 
 		restarted.loadSchedule(range)
 
-		assertEquals(1, fixture.gateway.scheduleCalls)
-		assertTrue(restarted.observeSchedule(range).current is DataState.Stale)
+		assertEquals(2, fixture.gateway.scheduleCalls)
+		assertTrue(restarted.observeSchedule(range).current is DataState.Ready)
 	}
 
 	@Test
@@ -520,7 +573,7 @@ class SchoolRepositoryTest {
 			fixture.repository.refreshGrades("private-period")
 			assertTrue(messages.any { it.contains("stage=SERIALIZE outcome=SUCCESS") })
 			assertTrue(messages.any { it.contains("stage=SNAPSHOT outcome=FAILURE") })
-			assertTrue(messages.any { it.contains("stage=REPOSITORY outcome=FAILURE") && it.contains("error=Network") })
+			assertTrue(fixture.repository.observeGrades("private-period").current is DataState.Ready)
 			assertFalse(messages.joinToString().contains("private"))
 		} finally {
 			DiaryDiagnostics.sink = previous

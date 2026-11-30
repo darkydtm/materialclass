@@ -100,6 +100,7 @@ class SchoolRepositoryImpl(
 ) : SchoolRepository {
 	private val lock = Any()
 	private val states = mutableMapOf<String, DataState<*>>()
+	private val emptyOwners = mutableMapOf<String, ActiveSession>()
 	private val observations = mutableMapOf<String, RepositoryObservation<*>>()
 	private val revisions = mutableMapOf<String, Long>()
 	private val requestedSlices = mutableSetOf<Pair<ActiveSession, String>>()
@@ -162,19 +163,16 @@ class SchoolRepositoryImpl(
 			if (sessions.currentSession() != session) return@withSessionLock false
 			synchronized(lock) {
 				if ((session to key) in requestedSlices) return@synchronized false
-				val state = states[key]?.takeIf { snapshotFor(it, session) != null } ?: restored?.also {
+				val state = states[key]?.takeIf { snapshotFor(it, session) != null || (it is DataState.Empty && emptyOwners[key] == session) } ?: restored?.also {
 					states[key] = it
+					if (it is DataState.Empty) emptyOwners[key] = session
 					update(key, it)
 				}
-				val snapshot = snapshotFor(state, session)
-				if (snapshot != null) false
-				else {
-					if (state != null) {
-						states.remove(key)
-						update(key, DataState.Loading)
-					}
-					requestedSlices.add(session to key)
+				if (state != null && snapshotFor(state, session) == null && state !is DataState.Empty) {
+					states.remove(key)
+					update(key, DataState.Loading)
 				}
+				requestedSlices.add(session to key)
 			}
 		}
 		if (shouldLoad) refresh(key, session, call)
@@ -192,13 +190,21 @@ class SchoolRepositoryImpl(
 	}
 
 	@Suppress("UNCHECKED_CAST")
-	private fun <T> observation(key: String): RepositoryObservation<T> = synchronized(lock) {
+	private fun <T> observation(key: String): RepositoryObservation<T> = sessions.withSessionLock { synchronized(lock) {
+		val session = sessions.currentSession()
+		val state = states[key]
+		val hasSnapshot = state is DataState.Ready<*> || state is DataState.Stale<*> || (state is DataState.Error<*> && state.snapshot != null) || (state is DataState.Offline<*> && state.snapshot != null)
+		if ((state is DataState.Empty && emptyOwners[key] != session) || (hasSnapshot && (session == null || snapshotFor(state, session) == null))) {
+			states.remove(key)
+			emptyOwners.remove(key)
+			update(key, DataState.Loading)
+		}
 		@Suppress("UNCHECKED_CAST")
 		(observations[key] as RepositoryObservation<T>?)
 			?: RepositoryObservation(states[key] as DataState<T>? ?: DataState.Loading).also {
 				observations[key] = it
 			}
-	}
+	} }
 
 	private fun <T> refresh(key: String, expectedSession: ActiveSession? = null, call: (ReadContext) -> GatewayReadResult<T>): Boolean {
 		if (key.startsWith("grades:")) DiaryDiagnostics.record(DiaryStage.REPOSITORY, DiaryOutcome.START)
@@ -207,13 +213,18 @@ class SchoolRepositoryImpl(
 			return false
 		}
 		if (expectedSession != null && session != expectedSession) return false
+		observation<Any>(key)
 		val revision = synchronized(lock) { (revisions[key] ?: 0L).plus(1).also { revisions[key] = it } }
 		val needsRestore = synchronized(lock) { states[key] == null || snapshotFor(states[key], session) == null }
 		if (needsRestore) {
 			val cached = readSlice<T>(key, session)
 			if (cached != null) sessions.withSessionLock {
 				if (sessions.currentSession() == session) synchronized(lock) {
-					if (states[key] == null || snapshotFor(states[key], session) == null) { states[key] = cached; update(key, cached) }
+					if (states[key] == null || snapshotFor(states[key], session) == null) {
+						states[key] = cached
+						if (cached is DataState.Empty) emptyOwners[key] = session
+						update(key, cached)
+					}
 				}
 			}
 		}
@@ -284,14 +295,11 @@ class SchoolRepositoryImpl(
 	private fun <T> handleResult(key: String, session: ActiveSession, result: GatewayReadResult<T>): Boolean = when (result) {
 		is GatewayReadResult.Success -> commit(key, session, result.value)
 		GatewayReadResult.Empty -> {
-			if (writeSlices(session, key, CachedSlice(EMPTY_PAYLOAD, now()))) {
-				states[key] = DataState.Empty
-				update(key, DataState.Empty)
-				true
-			} else {
-				handleFailure(key, AppError.Network)
-				false
-			}
+			writeSlices(session, key, CachedSlice(EMPTY_PAYLOAD, now()))
+			states[key] = DataState.Empty
+			emptyOwners[key] = session
+			update(key, DataState.Empty)
+			true
 		}
 		is GatewayReadResult.Failure -> { handleFailure(key, result.error); false }
 	}
@@ -299,6 +307,10 @@ class SchoolRepositoryImpl(
 	private fun handleFailure(key: String, error: AppError) {
 		if (key.startsWith("grades:")) DiaryDiagnostics.record(DiaryStage.REPOSITORY, DiaryOutcome.FAILURE, error = error)
 		val previous = states[key]
+		if (previous is DataState.Empty) {
+			emitFailure(key, error)
+			return
+		}
 		val snapshot = when (previous) {
 			is DataState.Ready<*> -> previous.snapshot
 			is DataState.Stale<*> -> previous.snapshot
@@ -327,10 +339,7 @@ class SchoolRepositoryImpl(
 		}.onFailure { exception ->
 			if (key.startsWith("grades:")) DiaryDiagnostics.record(DiaryStage.SERIALIZE, DiaryOutcome.FAILURE, exception = exception)
 		}.getOrNull()
-		if (payload == null || !writeSlices(session, key, CachedSlice(payload, snapshot.capturedAt))) {
-			handleFailure(key, AppError.Network)
-			return false
-		}
+		if (payload != null) writeSlices(session, key, CachedSlice(payload, snapshot.capturedAt))
 		states[key] = DataState.Ready(snapshot)
 		update(key, DataState.Ready(snapshot))
 		return true
@@ -365,8 +374,17 @@ class SchoolRepositoryImpl(
 	}
 
 	private fun writeSlices(session: ActiveSession, key: String, slice: CachedSlice): Boolean {
-		val existing = (store.read(session) as? SnapshotStoreRead.Hit)?.slices.orEmpty()
-		val saved = store.write(session, existing + (key to slice))
+		val existing = when (val result = runCatching { store.read(session) }.getOrDefault(SnapshotStoreRead.Unavailable)) {
+			is SnapshotStoreRead.Hit -> result.slices
+			SnapshotStoreRead.Missing -> emptyMap()
+			SnapshotStoreRead.Unavailable -> return false
+		}
+		val retained = (existing + (key to slice)).toMutableMap()
+		while (retained.size > 64 || retained.values.sumOf { it.payload.size.toLong() } > 16 * 1024 * 1024) {
+			val oldest = retained.filterKeys { it != key }.minWithOrNull(compareBy({ it.value.capturedAt }, { it.key })) ?: return false
+			retained.remove(oldest.key)
+		}
+		val saved = runCatching { store.write(session, retained) }.getOrDefault(false)
 		if (key.startsWith("grades:")) DiaryDiagnostics.record(DiaryStage.SNAPSHOT, if (saved) DiaryOutcome.SUCCESS else DiaryOutcome.FAILURE)
 		return saved
 	}
