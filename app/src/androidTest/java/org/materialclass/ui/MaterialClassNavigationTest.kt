@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.captureToImage
@@ -23,6 +24,8 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.assertCountEquals
@@ -59,6 +62,20 @@ class MaterialClassNavigationTest {
 		composeRule.onNodeWithTag("login-button").performScrollTo().assertIsDisplayed()
 	}
 
+
+
+	@Test
+	fun loginRemainsAccessibleAtLargeFontScale() {
+		composeRule.setContent {
+			val density = LocalDensity.current
+			CompositionLocalProvider(LocalDensity provides Density(density.density, 2f)) {
+				MaterialClassApp()
+			}
+		}
+		composeRule.onNodeWithTag("login-input").performScrollTo().assertIsDisplayed()
+		composeRule.onNodeWithTag("password-input").performScrollTo().assertIsDisplayed()
+		composeRule.onNodeWithTag("login-button").performScrollTo().assertIsDisplayed()
+	}
 
 	@Test
 	fun unauthenticatedSettingsReturnsToLoginWithoutMainNavigation() {

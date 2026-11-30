@@ -118,6 +118,7 @@ fun MaterialClassApp(
 				} else {
 					AppScaffold(
 						navigator = navigator,
+						authenticated = authenticated,
 						route = route,
 						text = text,
 						viewModel = viewModel,

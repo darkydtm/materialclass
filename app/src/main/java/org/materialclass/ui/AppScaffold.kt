@@ -39,7 +39,7 @@ import java.util.Locale
 @Composable
 internal fun AppScaffold(
 	navigator: AppNavigator,
-	authenticated: Boolean = true,
+	authenticated: Boolean,
 	route: AppRoute = navigator.current,
 	text: (String) -> String,
 	viewModel: SchoolViewModel,

@@ -8,7 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -158,7 +158,7 @@ private fun LoginScreen(text: (String) -> String, viewModel: SchoolViewModel, on
 							loginError = false
 							viewModel.resetLogin()
 						},
-						modifier = Modifier.fillMaxWidth().height(60.dp)
+						modifier = Modifier.fillMaxWidth().heightIn(min = 60.dp)
 						.focusRequester(loginFocusRequester)
 						.onFocusChanged { loginFocused = it.isFocused }
 						.border(
@@ -187,7 +187,7 @@ private fun LoginScreen(text: (String) -> String, viewModel: SchoolViewModel, on
 					)
 					Text(
 						text = if (loginError) text("login_required") else " ",
-						modifier = Modifier.fillMaxWidth().padding(start = 22.dp).height(20.dp),
+						modifier = Modifier.fillMaxWidth().padding(start = 22.dp).heightIn(min = 20.dp),
 						style = MaterialTheme.typography.bodySmall,
 						color = errorColor,
 					)
@@ -198,7 +198,7 @@ private fun LoginScreen(text: (String) -> String, viewModel: SchoolViewModel, on
 							passwordError = false
 							viewModel.resetLogin()
 						},
-						modifier = Modifier.fillMaxWidth().height(60.dp)
+						modifier = Modifier.fillMaxWidth().heightIn(min = 60.dp)
 						.onFocusChanged { passwordFocused = it.isFocused }
 						.border(
 							width = if (passwordFocused || passwordError) 2.dp else 0.dp,
@@ -238,14 +238,14 @@ private fun LoginScreen(text: (String) -> String, viewModel: SchoolViewModel, on
 					)
 					Text(
 						text = if (passwordError) text("login_required_password") else " ",
-						modifier = Modifier.fillMaxWidth().padding(start = 22.dp).height(20.dp),
+						modifier = Modifier.fillMaxWidth().padding(start = 22.dp).heightIn(min = 20.dp),
 						style = MaterialTheme.typography.bodySmall,
 						color = errorColor,
 					)
 					Button(
 						onClick = clickFeedback(submit),
 						enabled = !loading,
-						modifier = Modifier.fillMaxWidth().height(64.dp).testTag("login-button"),
+						modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).testTag("login-button"),
 						shape = RoundedCornerShape(32.dp),
 						colors = ButtonDefaults.buttonColors(containerColor = primary, contentColor = onPrimary),
 					) {
@@ -258,7 +258,7 @@ private fun LoginScreen(text: (String) -> String, viewModel: SchoolViewModel, on
 					if (loading) {
 						Button(
 							onClick = clickFeedback { viewModel.cancelLogin() },
-							modifier = Modifier.fillMaxWidth().height(64.dp).testTag("cancel-login-button"),
+							modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).testTag("cancel-login-button"),
 							shape = RoundedCornerShape(32.dp),
 							colors = ButtonDefaults.buttonColors(containerColor = tonalColor, contentColor = onTonal),
 						) { Text(text("login_cancel")) }
