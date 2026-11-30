@@ -175,6 +175,20 @@ class ConfirmedSchoolGatewayTest {
 	}
 
 	@Test
+	fun unconfirmedRefreshFailuresKeepTheSession() {
+		listOf(404, 426).forEach { status ->
+			val sessions = FakeSessionController()
+			val session = ActiveSession(AccountId("student-1"), Generation(1))
+			sessions.active = session
+			sessions.refreshToken = "refresh"
+			val gateway = ConfirmedSchoolGateway(SchoolGateway(SyntheticHttpsTransport { HttpResponseData(status, "application/json", "{}") }), sessions, ContractBlockedIdentityVerifier)
+			assertEquals(RefreshResult.Failed(AppError.HttpStatus(status)), gateway.refresh(session))
+			assertEquals(session, sessions.active)
+			assertEquals(0, sessions.clearCount)
+		}
+	}
+
+	@Test
 	fun loginFailureDoesNotClearAReplacementSession() {
 		val sessions = FakeSessionController().also { it.active = ActiveSession(AccountId("old"), Generation(1)) }
 		val replacement = ActiveSession(AccountId("replacement"), Generation(2))
