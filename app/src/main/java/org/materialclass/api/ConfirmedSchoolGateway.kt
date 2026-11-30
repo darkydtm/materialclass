@@ -251,16 +251,18 @@ class ConfirmedSchoolGateway(
 			.filter { !it.scheduleUuid.isNullOrBlank() }
 			.groupBy { it.scheduleUuid }
 			.mapValues { (_, grades) ->
-				val seenMarks = mutableSetOf<Pair<String, String?>>()
+				val seenMarks = mutableSetOf<Triple<String?, String?, String?>>()
 				val seenSors = mutableSetOf<Pair<String, String?>>()
 				val seenSochs = mutableSetOf<Pair<String, String?>>()
 				grades.map { grade ->
+					val keepMark = (grade.mark != null || grade.comment != null) && seenMarks.add(Triple(grade.mark, grade.markMax, grade.comment))
 					grade.copy(
-						mark = grade.mark?.takeIf { seenMarks.add(it to grade.markMax) },
+						mark = grade.mark.takeIf { keepMark },
+						comment = grade.comment.takeIf { keepMark },
 						sor = grade.sor?.takeIf { seenSors.add(it to grade.sorMax) },
 						soch = grade.soch?.takeIf { seenSochs.add(it to grade.sochMax) },
 					)
-				}.filter { it.mark != null || it.sor != null || it.soch != null || it.attendance != null }
+				}.filter { it.mark != null || it.comment != null || it.sor != null || it.soch != null || it.attendance != null }
 			}
 		return GatewayReadResult.Success(
 			GradesModel(
@@ -272,7 +274,7 @@ class ConfirmedSchoolGateway(
 					}.flatMap { schedule ->
 						val matchingGrades = schedule.uuid?.let { bySchedule[it] }.orEmpty().ifEmpty { listOf(null) }
 						matchingGrades.map { grade ->
-							schedule.copy(score = grade?.mark, markMax = grade?.markMax?.toIntOrNull() ?: schedule.markMax, attendance = grade?.attendance, sor = grade?.sor, sorMax = grade?.sorMax, soch = grade?.soch, sochMax = grade?.sochMax)
+							schedule.copy(score = grade?.mark, markMax = grade?.markMax?.toIntOrNull() ?: schedule.markMax, attendance = grade?.attendance, sor = grade?.sor, sorMax = grade?.sorMax, soch = grade?.soch, sochMax = grade?.sochMax, comment = grade?.comment)
 						}
 					})
 				},
