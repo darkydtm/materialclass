@@ -199,7 +199,7 @@ internal fun ScheduleScreen(
 		}
 		item { Text(day?.dateLabel ?: text("no_data"), style = MaterialTheme.typography.titleLarge) }
 		if (day == null) {
-			item { StatePanel(text, viewModel.scheduleState.toUiState()) { viewModel.loadSchedule(weekOffset) } }
+			item { StatePanel(text, viewModel.scheduleState.toUiState()) { viewModel.retry(AppRoute.Schedule) } }
 		} else if (day.lessons.isEmpty()) {
 			item { StatePanel(text, UiContent.Empty) { navigator.goFrom(AppRoute.Schedule, AppRoute.HomeEmpty) {} } }
 		} else {
