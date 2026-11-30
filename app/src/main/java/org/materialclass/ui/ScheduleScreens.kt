@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
@@ -77,6 +76,7 @@ internal fun HomeScreen(
 	val lessonsTitle = if (weekend) "lessons_monday" else "lessons_today"
 	PullRefreshLayout(modifier = Modifier.fillMaxSize().padding(padding).testTag("home-screen"), onRefresh = { viewModel.refreshHome() }) { scrollModifier ->
 	LazyColumn(
+		state = screenListState(contentReady = schedule != null),
 		modifier = scrollModifier.fillMaxSize(),
 		contentPadding = PaddingValues(20.dp),
 		verticalArrangement = Arrangement.spacedBy(20.dp),
@@ -171,6 +171,7 @@ internal fun ScheduleScreen(
 		onRefresh = { viewModel.refreshSchedule(weekOffset) },
 	) { scrollModifier ->
 	LazyColumn(
+		state = screenListState(contentReady = schedule != null),
 		modifier = scrollModifier.fillMaxSize(),
 		contentPadding = PaddingValues(start = 20.dp, top = 20.dp, end = 20.dp, bottom = 24.dp),
 		verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -290,7 +291,7 @@ internal fun LessonDetailScreen(padding: PaddingValues, text: (String) -> String
 	LaunchedEffect(selectedLesson) { viewModel.loadDiary() }
 	val diaryTheme = viewModel.diaryState.readyValue()?.days.orEmpty().flatMap { it.subjects }
 		.firstOrNull { it.scheduleUuid != null && it.scheduleUuid == lesson.uuid }?.theme
-	Column(modifier = Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+	Column(modifier = Modifier.fillMaxSize().padding(padding).verticalScroll(screenScrollState(contentReady = viewModel.diaryState != null && viewModel.diaryState !is org.materialclass.data.DataState.Loading)).padding(20.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
 		Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
 			Text(lesson.label.orEmpty(), style = MaterialTheme.typography.headlineLarge)
 		}

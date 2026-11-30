@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
@@ -56,7 +55,7 @@ internal fun GradeComparisonScreen(padding: PaddingValues, text: (String) -> Str
 	PullRefreshLayout(modifier = Modifier.fillMaxSize().padding(padding), onRefresh = { result = viewModel.refreshGradeComparison(selection) }) { scrollModifier ->
 	BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
 	val viewportHeight = maxHeight
-	Column(modifier = scrollModifier.verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+	Column(modifier = scrollModifier.verticalScroll(screenScrollState(contentReady = result is GatewayReadResult.Success)).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
 		when (val current = result) {
 			null -> Box(modifier = Modifier.fillMaxWidth().height(viewportHeight - 40.dp), contentAlignment = Alignment.Center) { LoadingIndicator() }
 			GatewayReadResult.Empty -> Text(text("no_data"))
@@ -90,7 +89,7 @@ internal fun ComparisonContent(comparison: GradeComparison, showMaximum: Boolean
 		Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
 			val maxCount = (scores.maxOfOrNull { score -> (counts[score] ?: 0) + if (score == own) 1 else 0 } ?: 0).coerceAtLeast(1)
 			BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-			Row(modifier = Modifier.horizontalScroll(rememberScrollState()).widthIn(min = maxWidth).height(170.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.Bottom) {
+			Row(modifier = Modifier.horizontalScroll(screenScrollState("chart")).widthIn(min = maxWidth).height(170.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.Bottom) {
 				scores.forEach { score ->
 					val count = (counts[score] ?: 0) + if (score == own) 1 else 0
 					val height by animateDpAsState(targetValue = (if (chartVisible) 6 + 110 * count / maxCount else 6).dp, animationSpec = spring(), label = "comparisonBar")

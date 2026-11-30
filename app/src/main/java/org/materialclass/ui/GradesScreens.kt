@@ -28,7 +28,6 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 
 import androidx.compose.material3.Button
@@ -107,7 +106,7 @@ internal fun DiaryScreen(padding: PaddingValues, text: (String) -> String, viewM
 	LaunchedEffect(Unit) { viewModel.loadGrades(viewModel.gradesPeriod) }
 	val grades = viewModel.gradesState.readyValue()
 	PullRefreshLayout(modifier = Modifier.fillMaxSize().padding(padding), onRefresh = { viewModel.refreshGrades() }) { scrollModifier ->
-	LazyColumn(modifier = scrollModifier.fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+	LazyColumn(state = screenListState(contentReady = grades != null && !viewModel.quarterNotStarted), modifier = scrollModifier.fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
 		item {
 			Card(shape = CardShape, modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
 			Column(modifier = Modifier.padding(12.dp)) {
@@ -166,7 +165,7 @@ private fun SubjectCard(subject: GradeSubject, text: (String) -> String, viewMod
 				}
 			}
 				HorizontalDivider()
-				Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
+				Row(modifier = Modifier.fillMaxWidth().horizontalScroll(screenScrollState("subject:${subject.subjectName}")), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
 					if (subject.schedules.any { it.score != null || it.sor != null || it.soch != null }) {
 						sortedGradeSchedules(subject.schedules).forEach { schedule ->
 							if (schedule.score != null) GradeTile(schedule.score, subject.scoreType, schedule.date, text("grade_category_fo"), text, schedule.markMax?.toDouble(), uuid = schedule.uuid, comparisonType = "formattedScore", viewModel = viewModel, navigator = navigator)
@@ -245,7 +244,7 @@ internal fun SubjectDetailScreen(padding: PaddingValues, text: (String) -> Strin
 		StateScreen(padding, text, "subject_title", "subject_detail_unavailable", "error_load_body") { viewModel.retry(AppRoute.SubjectDetail) }
 		return
 	}
-	Column(modifier = Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+	Column(modifier = Modifier.fillMaxSize().padding(padding).verticalScroll(screenScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
 		val credit = isCreditSubject(subject)
 		val finalScore = effectiveFinalScore(subject)
 		Text(subject.subjectName.orEmpty(), style = MaterialTheme.typography.headlineLarge)
@@ -301,7 +300,7 @@ internal fun CalculatorScreen(padding: PaddingValues, text: (String) -> String, 
 		gradeComponents(subject?.schedules.orEmpty())
 	}
 	val estimate = remember(components) { GradeCalculator.calculate(components) }
-	Column(modifier = Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+	Column(modifier = Modifier.fillMaxSize().padding(padding).verticalScroll(screenScrollState(contentReady = subject != null)).padding(20.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
 		Card(shape = CardShape, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer), modifier = Modifier.fillMaxWidth()) {
 			Column(modifier = Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
 				Text(text("calculation_estimate"), style = MaterialTheme.typography.labelLarge)

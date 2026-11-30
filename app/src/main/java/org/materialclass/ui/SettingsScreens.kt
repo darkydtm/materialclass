@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowForward
@@ -56,7 +55,7 @@ internal fun SettingsScreen(
 	backgroundWork: Boolean,
 ) {
 	val context = LocalContext.current
-	Column(modifier = Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+	Column(modifier = Modifier.fillMaxSize().padding(padding).verticalScroll(screenScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
 		Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
 			SettingRow(text("language"), text("language_${language.tag}")) {
 				val action = if (Build.VERSION.SDK_INT >= 33) Settings.ACTION_APP_LOCALE_SETTINGS else Settings.ACTION_APPLICATION_DETAILS_SETTINGS
@@ -80,7 +79,7 @@ internal fun VibrationScreen(padding: PaddingValues, text: (String) -> String) {
 	val preferences = remember(context) { AppPreferences(context) }
 	var enabled by remember { androidx.compose.runtime.mutableStateOf(preferences.vibrationEnabled()) }
 	var strength by remember { androidx.compose.runtime.mutableStateOf(preferences.vibrationStrength().toFloat()) }
-	Column(modifier = Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+	Column(modifier = Modifier.fillMaxSize().padding(padding).verticalScroll(screenScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
 		NotificationRow(text, text("vibration"), text("vibration_description"), enabled) {
 			enabled = it
 			preferences.setVibrationEnabled(it)
@@ -110,7 +109,7 @@ private fun SettingRow(label: String, supporting: String, onClick: () -> Unit) {
 
 @Composable
 internal fun <T> ChoiceScreen(padding: PaddingValues, text: (String) -> String, kind: String, values: List<T>, selected: T, onValue: (T) -> Unit, label: (T) -> String) {
-	Column(modifier = Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+	Column(modifier = Modifier.fillMaxSize().padding(padding).verticalScroll(screenScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
 		Text(text(kind), style = MaterialTheme.typography.headlineMedium)
 		values.forEach { value ->
 			Card(onClick = clickFeedback { onValue(value) }, shape = RowShape, modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
@@ -132,7 +131,7 @@ internal fun NotificationsScreen(
 	homeworkNotifications: Boolean,
 	onHomeworkNotifications: (Boolean) -> Unit,
 ) {
-	Column(modifier = Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+	Column(modifier = Modifier.fillMaxSize().padding(padding).verticalScroll(screenScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
 		Text(text("notifications_description"), color = MaterialTheme.colorScheme.onSurfaceVariant)
 		NotificationRow(text, text("notification_new_grade_setting"), text("notification_new_grade_description"), newGradeNotifications, onNewGradeNotifications)
 		NotificationRow(text, text("notification_homework_setting"), text("notification_homework_description"), homeworkNotifications, onHomeworkNotifications)
@@ -163,7 +162,7 @@ internal fun BackgroundWorkScreen(
 ) {
 	val intervals = listOf(15, 30, 60, 120, 360)
 	val intervalIndex = intervals.indexOf(interval.toInt()).coerceAtLeast(0)
-	Column(modifier = Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+	Column(modifier = Modifier.fillMaxSize().padding(padding).verticalScroll(screenScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
 		Text(text("background_work_description"), color = MaterialTheme.colorScheme.onSurfaceVariant)
 		Card(shape = BackgroundShape, modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
 			Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
@@ -194,7 +193,7 @@ internal fun ProfileScreen(padding: PaddingValues, text: (String) -> String, vie
 	LaunchedEffect(Unit) { viewModel.loadProfile() }
 	val profile = viewModel.profileState.readyValue()
 	PullRefreshLayout(modifier = Modifier.fillMaxSize().padding(padding), onRefresh = { viewModel.refreshProfile() }) { scrollModifier ->
-	Column(modifier = scrollModifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+	Column(modifier = scrollModifier.fillMaxSize().verticalScroll(screenScrollState(contentReady = profile != null)).padding(20.dp), verticalArrangement = Arrangement.spacedBy(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
 		Surface(modifier = Modifier.size(80.dp), shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.secondaryContainer) {
 			BoxCenter { Text(displayNameFromFullName(profile?.fullName)?.firstOrNull()?.toString() ?: text("no_data"), style = MaterialTheme.typography.headlineLarge) }
 		}
