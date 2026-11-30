@@ -245,18 +245,20 @@ private fun LessonCard(lesson: ScheduleLesson, grade: GradeSchedule?, text: (Str
 				}
 			}
 			Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
-				Text(lesson.label ?: "", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
+				Column(modifier = Modifier.weight(1f)) {
+					Text(lesson.label ?: "", style = MaterialTheme.typography.headlineSmall)
+					lesson.homework?.let {
+						Text(
+							it,
+							modifier = Modifier.fillMaxWidth().padding(top = 14.dp),
+							maxLines = 3,
+							overflow = TextOverflow.Ellipsis,
+							style = MaterialTheme.typography.bodySmall,
+							color = MaterialTheme.colorScheme.onSurfaceVariant,
+						)
+					}
+				}
 				GradeCard(grade, text, viewModel, navigator)
-			}
-			lesson.homework?.let {
-				Text(
-					it,
-					modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
-					maxLines = 3,
-					overflow = TextOverflow.Ellipsis,
-					style = MaterialTheme.typography.bodySmall,
-					color = MaterialTheme.colorScheme.onSurfaceVariant,
-				)
 			}
 		}
 	}
