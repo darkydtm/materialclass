@@ -22,6 +22,16 @@ class GradeComparisonTest {
 	}
 
 	@Test
+	fun comparisonAcceptsClassDistributionWithoutStudentMark() {
+		val gateway = SchoolGateway(HttpsTransport {
+			HttpResponseData(200, "application/json", """{"maxScore":10,"studentMark":{"score":null,"grade":null},"otherMarks":[{"score":7,"grade":"4","count":3}]}""")
+		})
+		val result = gateway.gradeComparison(ReadContext("token"), "lesson", "formattedScore") as GatewayReadResult.Success
+		assertEquals(null, result.value.studentMark.score)
+		assertEquals(3, result.value.otherMarks.single().count)
+	}
+
+	@Test
 	fun emptyAndNotFoundAreNotZeroGrades() {
 		val empty = SchoolGateway(HttpsTransport { HttpResponseData(200, "application/json", """{"maxScore":null,"studentMark":{"score":null,"grade":null},"otherMarks":[]}""") })
 		val missing = SchoolGateway(HttpsTransport { HttpResponseData(404, "application/json", "{}") })
