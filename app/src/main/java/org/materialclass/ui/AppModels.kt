@@ -391,7 +391,7 @@ class SchoolViewModel(
 		val source = repository ?: run { gradesState = null; return }
 		val request = ++gradesRequest
 		quarterNotStarted = false
-		gradesState = DataState.Loading
+		gradesState = source.observeGrades(period).current
 		val cachedPeriods = diaryPeriods
 		if (!initialQuarterPending && cachedPeriods != null &&
 			org.materialclass.notifications.SelectedPeriodRange.resolve(period, cachedPeriods)?.let { LocalDate.now().isBefore(it.start) } == true
@@ -418,7 +418,7 @@ class SchoolViewModel(
 				val selected = currentPeriod ?: period
 				if (selected != gradesPeriod) {
 					gradesPeriod = selected
-					gradesState = DataState.Loading
+					gradesState = source.observeGrades(selected).current
 					onGradesPeriod(selected)
 				}
 				val range = org.materialclass.notifications.SelectedPeriodRange.resolve(selected, periods)

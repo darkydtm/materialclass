@@ -50,7 +50,21 @@ class DiaryQuarterTest {
 		composeRule.runOnIdle { assertEquals(false, viewModel.quarterNotStarted) }
 	}
 
-	private class QuarterRepository(private val failFirstPeriodsRequest: Boolean = false) : SchoolRepository {
+	@Test
+	fun reloadingGradesKeepsCurrentStateAndSwitchingQuarterDoesNotShowOldData() {
+		val repository = QuarterRepository(failFirstPeriodsRequest = true, cachedFirstQuarter = true)
+		val viewModel = SchoolViewModel(repository, initialGradesPeriod = "1")
+		composeRule.runOnIdle { viewModel.loadGrades() }
+		composeRule.waitUntil(5_000) { viewModel.gradesState is DataState.Empty }
+		composeRule.runOnIdle {
+			viewModel.loadGrades()
+			assertEquals(DataState.Empty, viewModel.gradesState)
+			viewModel.selectGradesPeriod("2")
+			assertEquals(DataState.Loading, viewModel.gradesState)
+		}
+	}
+
+	private class QuarterRepository(private val failFirstPeriodsRequest: Boolean = false, private val cachedFirstQuarter: Boolean = false) : SchoolRepository {
 		val requested = CopyOnWriteArrayList<String>()
 		val periodRequests = java.util.concurrent.atomic.AtomicInteger()
 		private val formatter = DateTimeFormatter.ofPattern("dd.MM.uuuu")
@@ -63,7 +77,7 @@ class DiaryQuarterTest {
 		override fun observeHome() = RepositoryObservation<HomeModel>(DataState.Loading)
 		override fun observeDiary(range: DateRange) = RepositoryObservation<DiaryModel>(DataState.Loading)
 		override fun observeSchedule(range: DateRange) = RepositoryObservation<ScheduleModel>(DataState.Loading)
-		override fun observeGrades(period: String) = RepositoryObservation<GradesModel>(DataState.Loading)
+		override fun observeGrades(period: String) = RepositoryObservation<GradesModel>(if (cachedFirstQuarter && period == "1") DataState.Empty else DataState.Loading)
 		override fun observeHomeworks() = RepositoryObservation<HomeworksModel>(DataState.Loading)
 		override fun observeJournal(range: DateRange) = RepositoryObservation<JournalGradesModel>(DataState.Loading)
 		override fun observeProfile() = RepositoryObservation<ProfileModel>(DataState.Loading)

@@ -37,6 +37,21 @@ class SchoolRepositoryTest {
 	}
 
 	@Test
+	fun refreshKeepsCachedGradesUntilFailureAndIsolatesPeriods() {
+		val fixture = Fixture()
+		fixture.gateway.gradesResult = GatewayReadResult.Success(GradesModel(2))
+		fixture.repository.refreshGrades("1")
+		val states = mutableListOf<DataState<GradesModel>>()
+		fixture.repository.observeGrades("1").observe { states.add(it) }
+		fixture.gateway.gradesResult = GatewayReadResult.Failure(AppError.Offline)
+		fixture.repository.refreshGrades("1")
+		assertFalse(states.any { it is DataState.Loading })
+		assertEquals(2, (states.last() as DataState.Error).snapshot!!.value.subjectCount)
+		assertEquals(DataState.Loading, fixture.repository.observeGrades("2").current)
+		assertTrue(fixture.events.any { it == RepositoryEvent.Toast(AppError.Offline) })
+	}
+
+	@Test
 	fun cachedEmptySurvivesFailedRefresh() {
 		val fixture = Fixture()
 		fixture.gateway.scheduleResult = GatewayReadResult.Empty
