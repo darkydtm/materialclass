@@ -63,6 +63,10 @@
 	<string name="grade_category_soch">SAT</string>
 	<string name="grade_comparison_unavailable">Classmates\' grades are unavailable.</string>
 	<string name="grade_comparison_yours">Your score</string>
+	<plurals name="grade_count">
+		<item quantity="one">%d grade</item>
+		<item quantity="other">%d grades</item>
+	</plurals>
 	<plurals name="grade_comparison_count">
 		<item quantity="one">%1$d student received grade %2$s</item>
 		<item quantity="other">%1$d students received grade %2$s</item>

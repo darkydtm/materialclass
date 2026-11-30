@@ -63,6 +63,12 @@
 	<string name="grade_category_soch">СОЧ</string>
 	<string name="grade_comparison_unavailable">Данные об оценках одноклассников недоступны.</string>
 	<string name="grade_comparison_yours">Ваша оценка</string>
+	<plurals name="grade_count">
+		<item quantity="one">%d оценка</item>
+		<item quantity="few">%d оценки</item>
+		<item quantity="many">%d оценок</item>
+		<item quantity="other">%d оценки</item>
+	</plurals>
 	<plurals name="grade_comparison_count">
 		<item quantity="one">%1$d человек получил оценку %2$s</item>
 		<item quantity="few">%1$d человека получили оценку %2$s</item>

@@ -1,5 +1,7 @@
 package org.materialclass.ui
 
+import androidx.compose.ui.res.pluralStringResource
+import org.materialclass.R
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -252,7 +254,8 @@ internal fun SubjectDetailScreen(padding: PaddingValues, text: (String) -> Strin
 		}
 		val scoredSchedules = subject.schedules.filter { it.score != null || it.sor != null || it.soch != null }
 		if (scoredSchedules.isNotEmpty()) {
-			Text("${scoredSchedules.sumOf { listOf(it.score, it.sor, it.soch).count { value -> value != null } }}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+			val gradeCount = scoredSchedules.sumOf { listOf(it.score, it.sor, it.soch).count { value -> value != null } }
+			Text(pluralStringResource(R.plurals.grade_count, gradeCount, gradeCount), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
 			androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
 				scoredSchedules.forEach { schedule ->
 					if (schedule.score != null) GradeTile(schedule.score, subject.scoreType, schedule.date, text("grade_category_fo"), text, schedule.markMax?.toDouble(), uuid = schedule.uuid, comparisonType = "formattedScore", viewModel = viewModel, navigator = navigator)
