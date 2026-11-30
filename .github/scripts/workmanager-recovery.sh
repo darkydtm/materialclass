@@ -7,7 +7,7 @@ mkdir -p "$report"
 exec > >(tee "$report/recovery.log") 2>&1
 printf 'revision=%s\n' "$SOURCE_SHA"
 test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
-./gradlew --no-daemon -PrecoveryTest assembleRecovery
+./app/gradlew -p app --no-daemon -PrecoveryTest assembleRecovery
 adb install app/build/outputs/apk/recovery/app-recovery.apk
 adb shell svc wifi disable
 adb shell svc data disable

@@ -78,7 +78,7 @@ jobs:
         uses: gradle/actions/setup-gradle@v6
 
       - name: Run debug unit tests
-        run: ./gradlew --no-daemon testDebugUnitTest
+        run: ./app/gradlew -p app --no-daemon testDebugUnitTest
 
       - name: Upload unit test reports
         if: always()
@@ -119,7 +119,7 @@ jobs:
         uses: gradle/actions/setup-gradle@v6
 
       - name: Run debug lint
-        run: ./gradlew --no-daemon lintDebug
+        run: ./app/gradlew -p app --no-daemon lintDebug
 
       - name: Upload lint reports
         if: always()
@@ -172,7 +172,7 @@ jobs:
           ANDROID_DEBUG_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_DEBUG_KEYSTORE_PASSWORD }}
           ANDROID_DEBUG_KEY_ALIAS: ${{ secrets.ANDROID_DEBUG_KEY_ALIAS }}
           ANDROID_DEBUG_KEY_PASSWORD: ${{ secrets.ANDROID_DEBUG_KEY_PASSWORD }}
-        run: ./gradlew --no-daemon assembleDebug
+        run: ./app/gradlew -p app --no-daemon assembleDebug
 
       - name: Verify debug APK signature
         run: |
@@ -211,7 +211,7 @@ jobs:
         with:
           api-level: 35
           arch: x86_64
-          script: ./gradlew --no-daemon connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=org.materialclass.ui.MaterialClassNavigationTest#loginFormRemainsAccessibleInShortWindow,org.materialclass.ui.MaterialClassNavigationTest#holdingSettingsOpensDebugScreen,org.materialclass.ui.MaterialClassNavigationTest#actualBackButtonReturnsFromThemeToSettings,org.materialclass.ui.MaterialClassNavigationTest#selectingPrimaryRouteClearsSecondaryHistory,org.materialclass.ui.MaterialClassNavigationTest#scheduleKeepsSelectedDayAcrossTabsWithRealScheduleDays,org.materialclass.ui.MaterialClassNavigationTest#pullRefreshCancelsBelowThresholdAndWaitsForRealRequest,org.materialclass.ui.MaterialClassNavigationTest#nonPredictiveSystemBackDoesNotPopBeforeClosingAnimation,org.materialclass.ui.MaterialClassNavigationTest#predictiveProgressRevealsThePreviousScreenWithoutTintingIt,org.materialclass.ui.MaterialClassNavigationTest#openingSecondaryScreenStartsAtRightEdge,org.materialclass.ui.MaterialClassNavigationTest#previousScreenEffectDoesNotRestartWhenOpeningDetail,org.materialclass.ui.MaterialClassNavigationTest#returningToPreviousScreenDoesNotRestartItsEffect,org.materialclass.ui.MaterialClassNavigationTest#cancelledEdgeSwipeKeepsDetailAndShowsPreviousDuringDrag,org.materialclass.ui.MaterialClassNavigationTest#completedEdgeSwipeReturnsToPreviousScreen,org.materialclass.ui.GradeComparisonHitboxTest,org.materialclass.ui.VibrationFeedbackTest,org.materialclass.ui.PredictiveBackLayoutTest#immediateNextBackAfterCompletedCloseWorksAndCancelledBackKeepsRoute,org.materialclass.ui.PredictiveBackLayoutTest#consecutiveEdgeSwipesNavigateImmediatelyAfterFirstClose,org.materialclass.notifications.NotificationStateStoreTest,org.materialclass.notifications.NotificationWorkManagerTest,org.materialclass.ui.DiaryQuarterTest,org.materialclass.ui.GradeComparisonThemeTest,org.materialclass.ui.DayProgressIndicatorTest
+          script: ./app/gradlew -p app --no-daemon connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=org.materialclass.ui.MaterialClassNavigationTest#loginFormRemainsAccessibleInShortWindow,org.materialclass.ui.MaterialClassNavigationTest#holdingSettingsOpensDebugScreen,org.materialclass.ui.MaterialClassNavigationTest#actualBackButtonReturnsFromThemeToSettings,org.materialclass.ui.MaterialClassNavigationTest#selectingPrimaryRouteClearsSecondaryHistory,org.materialclass.ui.MaterialClassNavigationTest#scheduleKeepsSelectedDayAcrossTabsWithRealScheduleDays,org.materialclass.ui.MaterialClassNavigationTest#pullRefreshCancelsBelowThresholdAndWaitsForRealRequest,org.materialclass.ui.MaterialClassNavigationTest#nonPredictiveSystemBackDoesNotPopBeforeClosingAnimation,org.materialclass.ui.MaterialClassNavigationTest#predictiveProgressRevealsThePreviousScreenWithoutTintingIt,org.materialclass.ui.MaterialClassNavigationTest#openingSecondaryScreenStartsAtRightEdge,org.materialclass.ui.MaterialClassNavigationTest#previousScreenEffectDoesNotRestartWhenOpeningDetail,org.materialclass.ui.MaterialClassNavigationTest#returningToPreviousScreenDoesNotRestartItsEffect,org.materialclass.ui.MaterialClassNavigationTest#cancelledEdgeSwipeKeepsDetailAndShowsPreviousDuringDrag,org.materialclass.ui.MaterialClassNavigationTest#completedEdgeSwipeReturnsToPreviousScreen,org.materialclass.ui.GradeComparisonHitboxTest,org.materialclass.ui.VibrationFeedbackTest,org.materialclass.ui.PredictiveBackLayoutTest#immediateNextBackAfterCompletedCloseWorksAndCancelledBackKeepsRoute,org.materialclass.ui.PredictiveBackLayoutTest#consecutiveEdgeSwipesNavigateImmediatelyAfterFirstClose,org.materialclass.notifications.NotificationStateStoreTest,org.materialclass.notifications.NotificationWorkManagerTest,org.materialclass.ui.DiaryQuarterTest,org.materialclass.ui.GradeComparisonThemeTest,org.materialclass.ui.DayProgressIndicatorTest
       - name: Upload instrumentation results
         if: always()
         uses: actions/upload-artifact@v6

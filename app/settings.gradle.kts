@@ -16,5 +16,4 @@ dependencyResolutionManagement {
 	}
 }
 
-rootProject.name = "MaterialClass"
-include(":app")
+rootProject.name = "app"
