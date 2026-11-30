@@ -187,6 +187,8 @@ private fun Int.suffix(): String = when (this) {
 	else -> "6h"
 }
 
+internal fun formatSchoolYear(year: Int?): String? = year?.let { "$it-${it.toLong() + 1}" }
+
 @Composable
 internal fun ProfileScreen(padding: PaddingValues, text: (String) -> String, viewModel: SchoolViewModel, onLogout: () -> Unit) {
 	LaunchedEffect(Unit) { viewModel.loadProfile() }
@@ -204,7 +206,7 @@ internal fun ProfileScreen(padding: PaddingValues, text: (String) -> String, vie
 				Text(profile?.schoolLabel ?: text("no_data"), style = MaterialTheme.typography.headlineSmall)
 				profile?.region?.let { Text(it) }
 				profile?.groupLabel?.let { DetailRow(text("class_name"), it) }
-				profile?.schoolYear?.let { DetailRow(text("school_year"), it.toString()) }
+				formatSchoolYear(profile?.schoolYear)?.let { DetailRow(text("school_year"), it) }
 			}
 		}
 		Button(onClick = clickFeedback(onLogout), shape = RowShape, modifier = Modifier.fillMaxWidth()) { Text(text("logout")) }
