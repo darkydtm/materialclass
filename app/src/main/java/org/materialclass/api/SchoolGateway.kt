@@ -147,7 +147,7 @@ class SchoolGateway(
 		return try {
 			val response = transport.execute(request)
 			when {
-				response.status in setOf(401, 403, 404, 426) -> GatewayRefreshResult.Failure(AppError.LoginRequired)
+				response.status in setOf(401, 403) -> GatewayRefreshResult.Failure(AppError.LoginRequired)
 				response.status !in 200..299 -> GatewayRefreshResult.Failure(AppError.HttpStatus(response.status))
 				!response.contentType.lowercase().startsWith("application/json") -> GatewayRefreshResult.Failure(AppError.InvalidResponse)
 				else -> ContractMapper.mapRefreshResponse(response.body)
