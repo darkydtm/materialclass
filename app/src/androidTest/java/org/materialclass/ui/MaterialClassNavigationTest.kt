@@ -56,6 +56,27 @@ class MaterialClassNavigationTest {
 	val composeRule = createAndroidComposeRule<ComponentActivity>()
 
 	@Test
+	fun lessonTextDoesNotShiftWhenGradeArrivesOrDisappears() {
+		val grade = androidx.compose.runtime.mutableStateOf<org.materialclass.data.GradeSchedule?>(null)
+		val lesson = org.materialclass.data.ScheduleLesson("lesson", "A long lesson name that wraps onto multiple lines", "09:00", "101", null, null, null, "Homework preview")
+		composeRule.setContent {
+			LessonCard(lesson, grade.value, { it }, SchoolViewModel(), AppNavigator(AppRoute.Home)) {}
+		}
+		val title = composeRule.onNodeWithText(lesson.label!!)
+		val homework = composeRule.onNodeWithText("Homework preview")
+		val initialTitle = title.getUnclippedBoundsInRoot()
+		val initialHomework = homework.getUnclippedBoundsInRoot()
+		composeRule.runOnIdle {
+			grade.value = org.materialclass.data.GradeSchedule("lesson", null, null, 10, null, score = "10")
+		}
+		check(title.getUnclippedBoundsInRoot() == initialTitle)
+		check(homework.getUnclippedBoundsInRoot() == initialHomework)
+		composeRule.runOnIdle { grade.value = null }
+		check(title.getUnclippedBoundsInRoot() == initialTitle)
+		check(homework.getUnclippedBoundsInRoot() == initialHomework)
+	}
+
+	@Test
 	fun reselectingHomeScrollsItsVisibleListToTop() {
 		composeRule.setContent { Box(Modifier.height(400.dp)) { MaterialClassApp(startAuthenticated = true) } }
 		val home = composeRule.onNodeWithTag("home-list")
@@ -146,7 +167,7 @@ class MaterialClassNavigationTest {
 		val schedule = org.materialclass.data.ScheduleModel(5, 5, listOf(
 			org.materialclass.data.ScheduleDay("Monday", false, false, listOf(org.materialclass.data.ScheduleLesson("monday", "Math", "09:00", "101", null, null, null, null))),
 			org.materialclass.data.ScheduleDay("Tuesday", false, false, listOf(org.materialclass.data.ScheduleLesson("tuesday", "Physics", "10:00", "102", null, null, null, null))),
-			org.materialclass.data.ScheduleDay("Wednesday", false, false, listOf(org.materialclass.data.ScheduleLesson("wednesday", "Chemistry", "11:00", "103", null, null, null, null))),
+			org.materialclass.data.ScheduleDay("Wednesday", false, false, listOf(org.materialclass.data.ScheduleLesson("wednesday", "Chemistry", "11:00", "103", null, null, "Atomic structure", "Read chapter 3"))),
 			org.materialclass.data.ScheduleDay("Thursday", false, false, listOf(org.materialclass.data.ScheduleLesson("thursday", "History", "12:00", "104", null, null, null, null))),
 			org.materialclass.data.ScheduleDay("Friday", false, false, listOf(org.materialclass.data.ScheduleLesson("friday", "Biology", "13:00", "105", null, null, null, null))),
 		))
@@ -156,7 +177,12 @@ class MaterialClassNavigationTest {
 			override fun observeSchedule(range: org.materialclass.data.DateRange) = org.materialclass.data.RepositoryObservation<org.materialclass.data.ScheduleModel>(org.materialclass.data.DataState.Ready(org.materialclass.data.Snapshot(org.materialclass.data.AccountId("test"), org.materialclass.data.Generation(1), schedule, java.time.Instant.EPOCH)))
 			override fun observeGrades(period: String) = org.materialclass.data.RepositoryObservation<org.materialclass.data.GradesModel>(org.materialclass.data.DataState.Loading)
 			override fun observeHomeworks() = org.materialclass.data.RepositoryObservation<org.materialclass.data.HomeworksModel>(org.materialclass.data.DataState.Loading)
-			override fun observeJournal(range: org.materialclass.data.DateRange) = org.materialclass.data.RepositoryObservation<org.materialclass.data.JournalGradesModel>(org.materialclass.data.DataState.Loading)
+			override fun observeJournal(range: org.materialclass.data.DateRange) = org.materialclass.data.RepositoryObservation(org.materialclass.data.DataState.Ready(org.materialclass.data.Snapshot(org.materialclass.data.AccountId("test"), org.materialclass.data.Generation(1), org.materialclass.data.JournalGradesModel(listOf(
+				org.materialclass.data.JournalGrade("wednesday", null, null, null, null, null),
+				org.materialclass.data.JournalGrade("wednesday", null, null, null, null, null, comment = "Keep practicing"),
+				org.materialclass.data.JournalGrade("wednesday", null, null, null, null, null, comment = "Good progress"),
+				org.materialclass.data.JournalGrade("monday", null, null, null, null, null, comment = "Other lesson"),
+			), 1, 0), java.time.Instant.EPOCH)))
 			override fun observeProfile() = org.materialclass.data.RepositoryObservation<org.materialclass.data.ProfileModel>(org.materialclass.data.DataState.Loading)
 			override fun refreshHome() = Unit
 			override fun refreshDiary(range: org.materialclass.data.DateRange) = Unit
@@ -174,7 +200,17 @@ class MaterialClassNavigationTest {
 		composeRule.onNodeWithTag("tab-home").performClick()
 		composeRule.onNodeWithTag("tab-schedule").performClick()
 		composeRule.onNodeWithTag("schedule-day-2").assertIsSelected()
-		composeRule.onNodeWithText("Chemistry").assertIsDisplayed()
+		composeRule.onNodeWithText("Read chapter 3").assertIsDisplayed()
+		composeRule.onNodeWithText("Keep practicing").assertDoesNotExist()
+		composeRule.onNodeWithText("Chemistry").assertIsDisplayed().performClick()
+		composeRule.onNodeWithText("Keep practicing").performScrollTo().assertIsDisplayed()
+		composeRule.onNodeWithText("Good progress").performScrollTo().assertIsDisplayed()
+		composeRule.onNodeWithText("Other lesson").assertDoesNotExist()
+		composeRule.onNodeWithText("Atomic structure").performScrollTo().assertIsDisplayed()
+		composeRule.onNodeWithText("Read chapter 3").performScrollTo().assertIsDisplayed()
+		val topicWidth = composeRule.onNodeWithTag("lesson-content-card").getUnclippedBoundsInRoot().width
+		val attachmentsWidth = composeRule.onNodeWithTag("lesson-attachments-card").getUnclippedBoundsInRoot().width
+		check(topicWidth == attachmentsWidth)
 	}
 
 	@Test

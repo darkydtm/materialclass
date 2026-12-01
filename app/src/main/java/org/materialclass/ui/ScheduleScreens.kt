@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -236,7 +237,7 @@ private fun dayNumber(value: String?): String? {
 }
 
 @Composable
-private fun LessonCard(lesson: ScheduleLesson, grade: GradeSchedule?, text: (String) -> String, viewModel: SchoolViewModel, navigator: AppNavigator, onClick: () -> Unit) {
+internal fun LessonCard(lesson: ScheduleLesson, grade: GradeSchedule?, text: (String) -> String, viewModel: SchoolViewModel, navigator: AppNavigator, onClick: () -> Unit) {
 	Card(onClick = clickFeedback(onClick), shape = LessonShape, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh), modifier = Modifier.fillMaxWidth()) {
 		Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
 			Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -267,14 +268,15 @@ private fun LessonCard(lesson: ScheduleLesson, grade: GradeSchedule?, text: (Str
 
 @Composable
 private fun GradeCard(grade: GradeSchedule?, text: (String) -> String, viewModel: SchoolViewModel, navigator: AppNavigator) {
-	if (grade == null) return
-	val scores = listOf(grade.score to null, grade.sor to grade.sorMax, grade.soch to grade.sochMax)
-	Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-		attendanceMark(grade.attendance, grade.score)?.let { GradeTile(it, null, grade.date, null, text, compact = true) }
-		scores.forEachIndexed { index, (score, maximum) ->
-			if (!score.isNullOrBlank()) {
-				val comparisonType = listOf("formattedScore", "sor", "soch")[index]
-				GradeTile(score, null, grade.date, null, text, maximum?.toDoubleOrNull() ?: grade.markMax?.toDouble().takeIf { index == 0 }, maximum, grade.uuid, comparisonType, viewModel, navigator, compact = true)
+	Column(modifier = Modifier.width(80.dp), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+		if (grade != null) {
+			val scores = listOf(grade.score to null, grade.sor to grade.sorMax, grade.soch to grade.sochMax)
+			attendanceMark(grade.attendance, grade.score)?.let { GradeTile(it, null, grade.date, null, text, compact = true) }
+			scores.forEachIndexed { index, (score, maximum) ->
+				if (!score.isNullOrBlank()) {
+					val comparisonType = listOf("formattedScore", "sor", "soch")[index]
+					GradeTile(score, null, grade.date, null, text, maximum?.toDoubleOrNull() ?: grade.markMax?.toDouble().takeIf { index == 0 }, maximum, grade.uuid, comparisonType, viewModel, navigator, compact = true)
+				}
 			}
 		}
 	}
@@ -294,19 +296,27 @@ internal fun LessonDetailScreen(padding: PaddingValues, text: (String) -> String
 	LaunchedEffect(selectedLesson) { viewModel.loadDiary() }
 	val diaryTheme = viewModel.diaryState.readyValue()?.days.orEmpty().flatMap { it.subjects }
 		.firstOrNull { it.scheduleUuid != null && it.scheduleUuid == lesson.uuid }?.theme
+	val comments = viewModel.scheduleGradesState.readyValue()?.grades.orEmpty()
+		.filter { it.scheduleUuid != null && it.scheduleUuid == lesson.uuid }
+		.mapNotNull { it.comment?.takeIf(String::isNotBlank) }
+		.distinct()
 	Column(modifier = Modifier.fillMaxSize().padding(padding).verticalScroll(screenScrollState(contentReady = viewModel.diaryState != null && viewModel.diaryState !is org.materialclass.data.DataState.Loading)).padding(20.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
 		Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
 			Text(lesson.label.orEmpty(), style = MaterialTheme.typography.headlineLarge)
 		}
-		Card(shape = CardShape, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
+		Card(shape = CardShape, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer), modifier = Modifier.fillMaxWidth().testTag("lesson-content-card")) {
 			Column(modifier = Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
 				Text(text("lesson_topic"), style = MaterialTheme.typography.labelLarge)
 				Text(lesson.theme?.takeIf(String::isNotBlank) ?: diaryTheme?.takeIf(String::isNotBlank) ?: text("no_data"), style = MaterialTheme.typography.headlineSmall)
 				Text(text("homework"), style = MaterialTheme.typography.labelLarge)
 				Text(lesson.homework ?: text("no_data"))
+				if (comments.isNotEmpty()) {
+					Text(text("teacher_comment"), style = MaterialTheme.typography.labelLarge)
+					comments.forEach { Text(it) }
+				}
 			}
 		}
-		Card(shape = CardShape, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
+		Card(shape = CardShape, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh), modifier = Modifier.fillMaxWidth().testTag("lesson-attachments-card")) {
 			Column(modifier = Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
 				Text(text("attachments"), style = MaterialTheme.typography.titleMedium)
 				Text(text("attachments_empty"), color = MaterialTheme.colorScheme.onSurfaceVariant)
