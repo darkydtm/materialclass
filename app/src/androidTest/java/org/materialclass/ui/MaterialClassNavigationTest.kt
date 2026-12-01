@@ -20,6 +20,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -207,7 +210,7 @@ class MaterialClassNavigationTest {
 		composeRule.onNodeWithText("Good progress").performScrollTo().assertIsDisplayed()
 		composeRule.onNodeWithText("Other lesson").assertDoesNotExist()
 		composeRule.onNodeWithText("Atomic structure").performScrollTo().assertIsDisplayed()
-		composeRule.onNodeWithText("Read chapter 3").performScrollTo().assertIsDisplayed()
+		composeRule.onNode(hasText("Read chapter 3") and hasAnyAncestor(hasTestTag("lesson-content-card"))).performScrollTo().assertIsDisplayed()
 		val topicBounds = composeRule.onNodeWithTag("lesson-content-card").getUnclippedBoundsInRoot()
 		val attachmentsBounds = composeRule.onNodeWithTag("lesson-attachments-card").getUnclippedBoundsInRoot()
 		check(topicBounds.right - topicBounds.left == attachmentsBounds.right - attachmentsBounds.left)
