@@ -208,9 +208,9 @@ class MaterialClassNavigationTest {
 		composeRule.onNodeWithText("Other lesson").assertDoesNotExist()
 		composeRule.onNodeWithText("Atomic structure").performScrollTo().assertIsDisplayed()
 		composeRule.onNodeWithText("Read chapter 3").performScrollTo().assertIsDisplayed()
-		val topicWidth = composeRule.onNodeWithTag("lesson-content-card").getUnclippedBoundsInRoot().width
-		val attachmentsWidth = composeRule.onNodeWithTag("lesson-attachments-card").getUnclippedBoundsInRoot().width
-		check(topicWidth == attachmentsWidth)
+		val topicBounds = composeRule.onNodeWithTag("lesson-content-card").getUnclippedBoundsInRoot()
+		val attachmentsBounds = composeRule.onNodeWithTag("lesson-attachments-card").getUnclippedBoundsInRoot()
+		check(topicBounds.right - topicBounds.left == attachmentsBounds.right - attachmentsBounds.left)
 	}
 
 	@Test
