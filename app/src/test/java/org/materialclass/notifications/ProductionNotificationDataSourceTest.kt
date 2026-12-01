@@ -127,6 +127,15 @@ class ProductionNotificationDataSourceTest {
 	}
 
 	@Test
+	fun homeworkNotificationsNeverSubstituteLessonThemeForMissingHomework() {
+		homework = GatewayReadResult.Success(HomeworksModel(listOf(
+			HomeworkItem("with-body", "Математика", "Тема урока", "Решить задачу", null, false),
+			HomeworkItem("without-body", "Математика", "Тема урока", null, null, false),
+		)))
+		assertEquals(listOf("Решить задачу", ""), available(source.readHomework(session)).map { it.body })
+	}
+
+	@Test
 	fun productionSourceImplementsNotificationContract() {
 		assertTrue(source is NotificationDataSource)
 	}

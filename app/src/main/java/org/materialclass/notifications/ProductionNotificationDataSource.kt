@@ -62,7 +62,7 @@ class ProductionNotificationDataSource(
 		when (val result = homeworks(context(token, "homeworks"))) {
 			is GatewayReadResult.Success -> CategoryReadResult.Available(result.value.items.mapNotNull { item ->
 				val id = item.uuid?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
-				NotificationItem(NotificationCategory.HOMEWORK, id, item.subjectName.orEmpty(), item.body ?: item.theme.orEmpty())
+				NotificationItem(NotificationCategory.HOMEWORK, id, item.subjectName.orEmpty(), item.body.orEmpty())
 			}.distinctBy { it.stableId })
 			GatewayReadResult.Empty -> CategoryReadResult.Available(emptyList())
 			is GatewayReadResult.Failure -> failure(result.error)
