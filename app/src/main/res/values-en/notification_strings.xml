@@ -2,5 +2,7 @@
 <resources>
 	<string name="notification_channel_name">School updates</string>
 	<string name="notification_new_grade">New grade</string>
+	<string name="notification_new_grade_subject">New grade in %1$s</string>
+	<string name="notification_homework_subject">New homework in %1$s</string>
 	<string name="notification_homework">Homework</string>
 </resources>

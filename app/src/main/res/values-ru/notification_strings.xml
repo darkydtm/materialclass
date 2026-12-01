@@ -2,5 +2,7 @@
 <resources>
 	<string name="notification_channel_name">Обновления школы</string>
 	<string name="notification_new_grade">Новая оценка</string>
+	<string name="notification_new_grade_subject">Новая оценка по %1$s</string>
+	<string name="notification_homework_subject">Новое домашнее задание по %1$s</string>
 	<string name="notification_homework">Домашнее задание</string>
 </resources>

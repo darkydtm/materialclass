@@ -9,6 +9,7 @@ import org.materialclass.data.DateRange
 import org.materialclass.data.HomeworksModel
 import org.materialclass.data.JournalGradesModel
 import org.materialclass.data.SessionAccess
+import org.materialclass.data.ScheduleModel
 
 class ProductionNotificationDataSource(
 	private val sessions: SessionAccess,
@@ -16,23 +17,41 @@ class ProductionNotificationDataSource(
 	private val journalRange: () -> DateRange?,
 	private val journal: (ReadContext) -> GatewayReadResult<JournalGradesModel>,
 	private val homeworks: (ReadContext) -> GatewayReadResult<HomeworksModel>,
+	private val schedule: (ReadContext) -> GatewayReadResult<ScheduleModel> = { GatewayReadResult.Empty },
 ) : NotificationDataSource {
 	constructor(
 		sessions: SessionAccess,
 		gateway: ConfirmedSchoolGateway,
 		journalRange: () -> DateRange?,
-	) : this(sessions, gateway::readContext, journalRange, gateway::journalGrades, gateway::homeworks)
+	) : this(sessions, gateway::readContext, journalRange, gateway::journalGrades, gateway::homeworks, gateway::schedule)
 
 	override fun readNewGrades(session: NotificationSession): CategoryReadResult = read(session.activeSession) { token ->
 		val range = journalRange() ?: return@read CategoryReadResult.Failed
 		when (val result = journal(context(token, "journal:${range.start}:${range.endInclusive}"))) {
 			is GatewayReadResult.Success -> {
 				if (result.value.groupsFailed != 0 || result.value.groupsSucceeded == 0) CategoryReadResult.Failed
-				else CategoryReadResult.Available(result.value.grades.mapNotNull { grade ->
-					val id = grade.scheduleUuid?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
-					val mark = grade.mark?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
-					NotificationItem(NotificationCategory.NEW_GRADE, "${id.length}:$id$mark", "Grade", mark)
-				}.distinctBy { it.stableId }, "${range.start}:${range.endInclusive}")
+				else {
+					val lessons = try {
+						(schedule(context(token, "schedule:${range.start}:${range.endInclusive}")) as? GatewayReadResult.Success)
+							?.value?.days?.flatMap { it.lessons }.orEmpty().associateBy { it.uuid }
+					} catch (exception: InterruptedException) {
+						throw exception
+					} catch (exception: java.util.concurrent.CancellationException) {
+						throw exception
+					} catch (_: Exception) {
+						emptyMap()
+					}
+					val items = result.value.grades.flatMap { grade ->
+						val id = grade.scheduleUuid?.takeIf { it.isNotBlank() } ?: return@flatMap emptyList()
+						val subject = lessons[id]?.label.orEmpty()
+						listOf(Triple("mark", grade.mark, null), Triple("sor", grade.sor, grade.sorMax), Triple("soch", grade.soch, grade.sochMax)).mapNotNull { (type, score, maximum) ->
+							val value = score?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+							val body = maximum?.takeIf { it.isNotBlank() }?.let { "$value/$it" } ?: value
+							NotificationItem(NotificationCategory.NEW_GRADE, if (type == "mark") "${id.length}:$id$value" else "${id.length}:$id:$type:${value.length}:$value:${maximum.orEmpty()}", subject, body)
+						}
+					}
+					CategoryReadResult.Available(items.distinctBy { it.stableId }, "${range.start}:${range.endInclusive}")
+				}
 			}
 			GatewayReadResult.Empty -> CategoryReadResult.Available(emptyList(), "${range.start}:${range.endInclusive}")
 			is GatewayReadResult.Failure -> failure(result.error)
@@ -43,7 +62,7 @@ class ProductionNotificationDataSource(
 		when (val result = homeworks(context(token, "homeworks"))) {
 			is GatewayReadResult.Success -> CategoryReadResult.Available(result.value.items.mapNotNull { item ->
 				val id = item.uuid?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
-				NotificationItem(NotificationCategory.HOMEWORK, id, item.subjectName?.takeIf { it.isNotBlank() } ?: "Homework", item.body ?: item.theme.orEmpty())
+				NotificationItem(NotificationCategory.HOMEWORK, id, item.subjectName.orEmpty(), item.body ?: item.theme.orEmpty())
 			}.distinctBy { it.stableId })
 			GatewayReadResult.Empty -> CategoryReadResult.Available(emptyList())
 			is GatewayReadResult.Failure -> failure(result.error)

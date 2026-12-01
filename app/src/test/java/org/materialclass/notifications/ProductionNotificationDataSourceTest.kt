@@ -20,6 +20,9 @@ import org.materialclass.data.HomeworksModel
 import org.materialclass.data.JournalGrade
 import org.materialclass.data.JournalGradesModel
 import org.materialclass.data.SessionAccess
+import org.materialclass.data.ScheduleDay
+import org.materialclass.data.ScheduleLesson
+import org.materialclass.data.ScheduleModel
 
 class ProductionNotificationDataSourceTest {
 	private val active = ActiveSession(AccountId("synthetic"), Generation(1))
@@ -62,6 +65,68 @@ class ProductionNotificationDataSourceTest {
 	}
 
 	@Test
+	fun summativeMarksAreIncludedWithMaximumAndMissingSubjectsAreRetained() {
+		grades = GatewayReadResult.Success(JournalGradesModel(listOf(JournalGrade("lesson", null, null, "7", "12", null, "5", sorMax = "10", sochMax = "20")), 1, 0))
+		val items = available(source.readNewGrades(session))
+		assertEquals(setOf("5", "7/10", "12/20"), items.map { it.body }.toSet())
+		assertTrue(items.all { it.title.isEmpty() })
+	}
+
+	@Test
+	fun legacyBaselinePublishesSummativeGradesOnFirstRead() {
+		val state = InMemoryNotificationStateStore()
+		val scopedAccount = "grade-scope:${active.accountId.value.length}:${active.accountId.value}:${range.start}:${range.endInclusive}"
+		state.reset(scopedAccount, active.generation)
+		state.markBaseline(scopedAccount, active.generation, NotificationCategory.NEW_GRADE)
+		state.markSeen(scopedAccount, active.generation, NotificationCategory.NEW_GRADE, "6:lesson5")
+		grades = GatewayReadResult.Success(JournalGradesModel(listOf(
+			JournalGrade("lesson", null, null, "7", "12", null, "5", sorMax = "10", sochMax = "20"),
+		), 1, 0))
+		val published = mutableListOf<NotificationItem>()
+		val processor = NotificationProcessor(state, object : NotificationPublisher {
+			override fun publish(item: NotificationItem): NotificationPublishResult {
+				published += item
+				return NotificationPublishResult.PUBLISHED
+			}
+			override fun cancelAll() = Unit
+		}, sessions)
+		val reads = mapOf(NotificationCategory.NEW_GRADE to source.readNewGrades(session))
+		val preferences = NotificationPreferences(newGradeEnabled = true)
+		assertEquals(2, processor.process(session, preferences, true, reads).publishedCount)
+		assertEquals(setOf("7/10", "12/20"), published.map { it.body }.toSet())
+		assertEquals(0, processor.process(session, preferences, true, reads).publishedCount)
+	}
+
+	@Test
+	fun summativeMaximumIsPartOfIdentity() {
+		grades = GatewayReadResult.Success(JournalGradesModel(listOf(
+			JournalGrade("lesson", null, null, "7", null, null, sorMax = "10"),
+			JournalGrade("lesson", null, null, "7", null, null, sorMax = "20"),
+		), 1, 0))
+		val items = available(source.readNewGrades(session))
+		assertEquals(setOf("7/10", "7/20"), items.map { it.body }.toSet())
+		assertEquals(2, items.map { it.stableId }.distinct().size)
+	}
+
+	@Test
+	fun matchesSubjectsByScheduleIdWithoutLosingUnmatchedGrades() {
+		grades = GatewayReadResult.Success(JournalGradesModel(listOf(grade("matched", "5"), grade("missing", "4")), 1, 0))
+		val lesson = ScheduleLesson("matched", "Математика", null, null, null, null, null, null)
+		val schedule = ScheduleModel(1, 1, listOf(ScheduleDay("2026-01-01", false, false, listOf(lesson))))
+		val source = ProductionNotificationDataSource(sessions, { token, _ -> ReadContext(token) }, { range }, { grades }, { homework }, { GatewayReadResult.Success(schedule) })
+		assertEquals(listOf("Математика", ""), available(source.readNewGrades(session)).map { it.title })
+	}
+
+	@Test
+	fun subjectNamesUseSafeRussianFormsOnly() {
+		assertEquals("математике", notificationSubject("Математика", "ru"))
+		assertEquals("русскому языку", notificationSubject("Русский язык", "ru"))
+		assertEquals("предмету «Unknown subject»", notificationSubject("Unknown subject", "ru"))
+		assertEquals(null, notificationSubject(" ", "ru"))
+		assertEquals("Mathematics", notificationSubject("Mathematics", "en"))
+	}
+
+	@Test
 	fun productionSourceImplementsNotificationContract() {
 		assertTrue(source is NotificationDataSource)
 	}
@@ -77,7 +142,7 @@ class ProductionNotificationDataSourceTest {
 		assertTrue(marks.all { it.category == NotificationCategory.NEW_GRADE })
 		assertEquals("homework", tasks.single().stableId)
 		assertEquals(NotificationCategory.HOMEWORK, tasks.single().category)
-		assertEquals(listOf("journal:2026-01-01:2026-03-31", "homeworks"), keys)
+		assertEquals(listOf("journal:2026-01-01:2026-03-31", "schedule:2026-01-01:2026-03-31", "homeworks"), keys)
 		assertEquals(marks, available(source.readNewGrades(session)))
 	}
 

@@ -2,5 +2,7 @@
 <resources>
 	<string name="notification_channel_name">Мектеп жаңартулары</string>
 	<string name="notification_new_grade">Жаңа баға</string>
+	<string name="notification_new_grade_subject">%1$s пәнінен жаңа баға</string>
+	<string name="notification_homework_subject">%1$s пәнінен жаңа үй тапсырмасы</string>
 	<string name="notification_homework">Үй тапсырмасы</string>
 </resources>

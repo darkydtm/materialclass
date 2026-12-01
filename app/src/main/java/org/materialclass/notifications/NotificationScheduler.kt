@@ -97,9 +97,10 @@ class AndroidNotificationPublisher(private val context: Context) : NotificationP
 			context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
 		) return NotificationPublishResult.PERMISSION_DENIED
 		if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return NotificationPublishResult.PERMISSION_DENIED
+		val subject = notificationSubject(item.title, context.resources.configuration.locales[0].language)
 		val title = when (item.category) {
-			NotificationCategory.NEW_GRADE -> context.getString(org.materialclass.R.string.notification_new_grade)
-			NotificationCategory.HOMEWORK -> context.getString(org.materialclass.R.string.notification_homework)
+			NotificationCategory.NEW_GRADE -> if (subject == null) context.getString(org.materialclass.R.string.notification_new_grade) else context.getString(org.materialclass.R.string.notification_new_grade_subject, subject)
+			NotificationCategory.HOMEWORK -> if (subject == null) context.getString(org.materialclass.R.string.notification_homework) else context.getString(org.materialclass.R.string.notification_homework_subject, subject)
 		}
 		return try {
 			NotificationManagerCompat.from(context).notify(
@@ -126,6 +127,27 @@ class AndroidNotificationPublisher(private val context: Context) : NotificationP
 	private companion object {
 		const val CHANNEL_ID = "materialclass-updates"
 	}
+}
+
+internal fun notificationSubject(subject: String, language: String): String? {
+	val name = subject.trim().takeIf { it.isNotEmpty() } ?: return null
+	if (language != "ru") return name
+	return mapOf(
+		"математика" to "математике",
+		"алгебра" to "алгебре",
+		"геометрия" to "геометрии",
+		"физика" to "физике",
+		"химия" to "химии",
+		"биология" to "биологии",
+		"история" to "истории",
+		"география" to "географии",
+		"информатика" to "информатике",
+		"русский язык" to "русскому языку",
+		"английский язык" to "английскому языку",
+		"казахский язык" to "казахскому языку",
+		"литература" to "литературе",
+		"физическая культура" to "физической культуре",
+	)[name.lowercase(java.util.Locale.ROOT)] ?: "предмету «$name»"
 }
 
 class NotificationWorker(
