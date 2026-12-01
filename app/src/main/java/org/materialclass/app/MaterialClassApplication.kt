@@ -134,13 +134,9 @@ class ApplicationRuntime(application: Application) {
 		if (!session.tokenPresent) return NotificationRunResult(NotificationRunStatus.NO_TOKEN)
 		val label = applicationContext.getString(org.materialclass.R.string.debug_sample)
 		val homework = if (category == org.materialclass.notifications.NotificationCategory.HOMEWORK) label else null
-		val eventId = repository.simulateSchoolEvent(homework, label, preferences.gradesPeriod()) ?: return NotificationRunResult(NotificationRunStatus.UNSUPPORTED)
+		val eventId = repository.simulateSchoolEvent(homework, label) ?: return NotificationRunResult(NotificationRunStatus.UNSUPPORTED)
 		val granted = (android.os.Build.VERSION.SDK_INT < 33 || applicationContext.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) && NotificationManagerCompat.from(applicationContext).areNotificationsEnabled()
-		val publisher = object : org.materialclass.notifications.NotificationPublisher {
-			override fun publish(item: org.materialclass.notifications.NotificationItem) = notificationPublisher.publish(item.copy(body = "$label: ${item.body}"))
-			override fun cancelAll() = Unit
-		}
-		return org.materialclass.notifications.NotificationEventSimulation(sessionCoordinator, publisher)
+		return org.materialclass.notifications.NotificationEventSimulation(sessionCoordinator, notificationPublisher)
 			.run(category, session, notificationPreferences(), granted, eventId, homework.orEmpty(), ::notificationPreferences)
 	}
 

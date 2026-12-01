@@ -104,11 +104,11 @@ class SchoolRepositoryImpl(
 	private val observations = mutableMapOf<String, RepositoryObservation<*>>()
 	private val revisions = mutableMapOf<String, Long>()
 	private val requestedSlices = mutableSetOf<Pair<ActiveSession, String>>()
-	private data class SimulatedChange(val session: ActiveSession, val scheduleKey: String, val lessonId: String, val homework: String?, val label: String, val gradePeriod: String?)
+	private data class SimulatedChange(val session: ActiveSession, val scheduleKey: String, val lessonId: String, val homework: String?, val label: String)
 	private val simulatedChanges = mutableListOf<SimulatedChange>()
 	private val events = RepositoryEvents()
 
-	fun simulateSchoolEvent(homework: String?, label: String = "Test event", gradePeriod: String? = null): String? = sessions.withSessionLock {
+	fun simulateSchoolEvent(homework: String?, label: String = "Test event"): String? = sessions.withSessionLock {
 		val session = sessions.currentSession() ?: return@withSessionLock null
 		synchronized(lock) {
 			val today = java.time.LocalDate.now()
@@ -118,7 +118,7 @@ class SchoolRepositoryImpl(
 				?: scheduleKey(DateRange(monday, monday.plusDays(6)))
 			simulatedChanges.removeAll { it.session != session }
 			val id = java.util.UUID.randomUUID().toString()
-			simulatedChanges += SimulatedChange(session, scheduleKey, id, homework, label, gradePeriod)
+			simulatedChanges += SimulatedChange(session, scheduleKey, id, homework, label)
 			fun initialize(key: String, value: Any) {
 				if (snapshotFor(states[key], session) == null) states[key] = DataState.Ready(Snapshot(session.accountId, session.generation, value, now()))
 			}
@@ -126,7 +126,6 @@ class SchoolRepositoryImpl(
 			if (homework != null) initialize(HOMEWORKS, HomeworksModel(emptyList()))
 			else {
 				initialize("journal:${scheduleKey.removePrefix("schedule:")}", JournalGradesModel(emptyList(), 0, 0))
-				if (gradePeriod != null) initialize(gradesKey(gradePeriod), GradesModel(0))
 			}
 			states.toMap().forEach { (key, state) ->
 				val snapshot = snapshotFor(state, session) ?: return@forEach
@@ -155,11 +154,6 @@ class SchoolRepositoryImpl(
 					value.copy(dayCount = updated.size, daysWithSchedule = updated.count { it.lessons.isNotEmpty() }, days = updated)
 				}
 				change.homework == null && key == "journal:$range" && value is JournalGradesModel -> value.copy(grades = value.grades.filterNot { it.scheduleUuid == change.lessonId } + JournalGrade(change.lessonId, null, null, null, null, null, "5"))
-				change.homework == null && change.gradePeriod != null && key == gradesKey(change.gradePeriod) && value is GradesModel -> {
-					val subjects = value.subjects.filterNot { subject -> subject.schedules.any { it.uuid == change.lessonId } } +
-						GradeSubject("${change.label} ${change.lessonId.take(8)}", null, listOf(GradeSchedule(change.lessonId, null, null, 5, null, score = "5")))
-					value.copy(subjectCount = subjects.size, subjects = subjects)
-				}
 				else -> value
 			}
 		}

@@ -54,20 +54,20 @@ class SchoolRepositoryTest {
 		val schedule = fixture.repository.observeSchedule(range)
 		fixture.repository.refreshJournal(range)
 		fixture.repository.refreshGrades("1")
-		val first = fixture.repository.simulateSchoolEvent(null, "Test event", "1")!!
-		val second = fixture.repository.simulateSchoolEvent(null, "Test event", "1")!!
+		val first = fixture.repository.simulateSchoolEvent(null, "Test event")!!
+		val second = fixture.repository.simulateSchoolEvent(null, "Test event")!!
 		assertTrue(first != second && first != "real" && second != "real")
 		val journal = (fixture.repository.observeJournal(range).current as DataState.Ready).snapshot.value
 		assertEquals(realGrade, journal.grades.single { it.scheduleUuid == "real" })
 		assertEquals(setOf(first, second), journal.grades.filter { it.scheduleUuid != "real" }.map { it.scheduleUuid }.toSet())
 		val grades = (fixture.repository.observeGrades("1").current as DataState.Ready).snapshot.value
 		assertEquals(subject, grades.subjects.first())
-		assertEquals(setOf(first, second), grades.subjects.drop(1).flatMap { it.schedules }.map { it.uuid }.toSet())
+		assertEquals(listOf(subject), grades.subjects)
 		assertEquals(lesson, (schedule.current as DataState.Ready).snapshot.value.days.single().lessons.first())
 		fixture.repository.refreshJournal(range)
 		fixture.repository.refreshGrades("1")
 		assertEquals(setOf("real", first, second), (fixture.repository.observeJournal(range).current as DataState.Ready).snapshot.value.grades.map { it.scheduleUuid }.toSet())
-		assertEquals(3, (fixture.repository.observeGrades("1").current as DataState.Ready).snapshot.value.subjects.size)
+		assertEquals(listOf(subject), (fixture.repository.observeGrades("1").current as DataState.Ready).snapshot.value.subjects)
 		val recreated = SchoolRepositoryImpl(fixture.gateway, fixture.sessions, fixture.store, { capturedAt })
 		fixture.gateway.journalResult = GatewayReadResult.Failure(AppError.Offline)
 		fixture.gateway.gradesResult = GatewayReadResult.Failure(AppError.Offline)
